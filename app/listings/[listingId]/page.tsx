@@ -1,0 +1,88 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { getVisibleListing } from "@/lib/dal/listings";
+
+async function ListingContent({
+  params,
+}: {
+  params: Promise<{ listingId: string }>;
+}) {
+  const { listingId } = await params;
+  const listing = await getVisibleListing(listingId);
+  if (!listing) {
+    notFound();
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+      <p className="text-sm text-zinc-600">Sold by {listing.owner.displayName}</p>
+      <h1 className="text-3xl font-semibold">
+        {listing.title ?? "Untitled draft"}
+      </h1>
+      {listing.status === "draft" ? (
+        <p className="text-sm font-medium">Draft — only you can see this listing.</p>
+      ) : null}
+      <p className="text-xl">
+        {listing.price !== null ? `$${listing.price.toFixed(2)} USD` : "Price not set"}
+      </p>
+      <p>
+        {listing.availability === "unavailable"
+          ? "Currently unavailable"
+          : listing.availability === "available"
+            ? "Available"
+            : "Availability not set"}
+      </p>
+      <p className="whitespace-pre-wrap text-zinc-800">
+        {listing.description ?? "No description yet."}
+      </p>
+      {listing.categoryPath.names.length > 0 ? (
+        <p>
+          <span className="text-sm font-medium text-zinc-600">Category: </span>
+          {listing.categoryPath.names.join(" / ")}
+        </p>
+      ) : null}
+      {listing.specificationDefinitions.length > 0 ? (
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {listing.specificationDefinitions.map((definition) => {
+            const value = listing.specifications[definition.key];
+            if (!value) {
+              return null;
+            }
+            return (
+              <div key={definition.key}>
+                <dt className="text-sm font-medium text-zinc-600">
+                  {definition.label}
+                </dt>
+                <dd>{value}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {listing.photos.map((photo) => (
+          // Listing photos are served from an authorized route, not next/image remote config.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={photo.id}
+            src={`/listing-photos/${photo.id}`}
+            alt={photo.altText}
+            className="h-auto w-full rounded-md border border-zinc-200"
+          />
+        ))}
+      </div>
+    </main>
+  );
+}
+
+export default function ListingPage({
+  params,
+}: {
+  params: Promise<{ listingId: string }>;
+}) {
+  return (
+    <Suspense fallback={<p className="px-4 py-12">Loading listing...</p>}>
+      <ListingContent params={params} />
+    </Suspense>
+  );
+}

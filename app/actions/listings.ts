@@ -1,0 +1,128 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getSessionSellerId } from "@/lib/auth/session";
+import {
+  createListing,
+  publishListing,
+  updateListing,
+  type ListingInput,
+} from "@/lib/dal/listings";
+import { addPhotoToListing } from "@/lib/dal/photos";
+import {
+  parseAvailability,
+  parsePrice,
+  trimToNull,
+} from "@/lib/validation";
+import type { ActionState } from "@/lib/types";
+
+function readSpecifications(formData: FormData): Record<string, string> {
+  const specifications: Record<string, string> = {};
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("spec_") || typeof value !== "string") {
+      continue;
+    }
+    const trimmed = value.trim();
+    if (trimmed.length > 0) {
+      specifications[key.slice("spec_".length)] = trimmed;
+    }
+  }
+  return specifications;
+}
+
+function readListingInput(formData: FormData): ListingInput {
+  return {
+    title: trimToNull(formData.get("title")),
+    description: trimToNull(formData.get("description")),
+    price: parsePrice(formData.get("price")),
+    availability: parseAvailability(formData.get("availability")),
+    categoryId: trimToNull(formData.get("categoryId")),
+    specifications: readSpecifications(formData),
+  };
+}
+
+function refreshListing(listingId: string, categoryId?: string | null): void {
+  revalidatePath(`/listings/${listingId}`);
+  revalidatePath("/seller/listings");
+  revalidatePath(`/seller/listings/${listingId}/edit`);
+  revalidatePath("/categories");
+  revalidatePath("/categories/[categoryId]", "page");
+  if (categoryId) {
+    revalidatePath(`/categories/${categoryId}`);
+  }
+}
+
+async function maybeAddPhoto(
+  listingId: string,
+  ownerId: string,
+  formData: FormData,
+  title: string | null,
+): Promise<string | undefined> {
+  const photo = formData.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) {
+    return undefined;
+  }
+
+  const result = await addPhotoToListing({
+    listingId,
+    ownerId,
+    file: photo,
+    altText: title ?? "Listing photo",
+  });
+  return result.error;
+}
+
+export async function saveListingAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const sellerId = await getSessionSellerId();
+  if (!sellerId) {
+    return { error: "Sign in to save a listing." };
+  }
+
+  const listingId = trimToNull(formData.get("listingId"));
+  const intent = String(formData.get("intent") ?? "save");
+  const input = readListingInput(formData);
+
+  const saved = listingId
+    ? await updateListing(listingId, input)
+    : await createListing(input);
+
+  if (!saved.listing) {
+    return { error: saved.error ?? "The listing could not be saved." };
+  }
+
+  const photoError = await maybeAddPhoto(
+    saved.listing.id,
+    saved.listing.ownerId,
+    formData,
+    saved.listing.title,
+  );
+  if (photoError) {
+    refreshListing(saved.listing.id, saved.listing.categoryId);
+    redirect(
+      `/seller/listings/${saved.listing.id}/edit?error=${encodeURIComponent(photoError)}`,
+    );
+  }
+
+  if (intent === "publish") {
+    const published = await publishListing(saved.listing.id);
+    if (!published.listing) {
+      refreshListing(saved.listing.id, saved.listing.categoryId);
+      const details = published.fieldErrors
+        ? Object.values(published.fieldErrors).join(" ")
+        : "";
+      const message = [published.error, details].filter(Boolean).join(" ");
+      redirect(
+        `/seller/listings/${saved.listing.id}/edit?error=${encodeURIComponent(message)}`,
+      );
+    }
+    refreshListing(published.listing.id, published.listing.categoryId);
+    redirect(`/listings/${published.listing.id}`);
+  }
+
+  refreshListing(saved.listing.id, saved.listing.categoryId);
+  redirect(`/seller/listings/${saved.listing.id}/edit`);
+}
