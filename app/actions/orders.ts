@@ -51,15 +51,9 @@ export async function startCheckoutAction(
     return { error: "This item is currently unavailable." };
   }
 
-  // Require dual pricing for checkout
+  // Require retail price for all checkouts
   if (listing.price === null || listing.price <= 0) {
     return { error: "Retail price is not set for this listing." };
-  }
-  if (listing.wholesalePrice === null || listing.wholesalePrice <= 0) {
-    return { error: "Wholesale price is not set for this listing." };
-  }
-  if (listing.wholesaleMinQuantity === null || listing.wholesaleMinQuantity < 2) {
-    return { error: "Wholesale minimum quantity is not set for this listing." };
   }
 
   const priceTier = determinePriceTier(quantity, listing.wholesaleMinQuantity);
@@ -68,8 +62,20 @@ export async function startCheckoutAction(
     listing.price,
     listing.wholesalePrice,
   );
-  if (unitPrice === null) {
-    return { error: "Price is not available for the selected quantity." };
+
+  // Only validate wholesale pricing when the tier is wholesale
+  if (priceTier === "wholesale") {
+    if (listing.wholesalePrice === null || listing.wholesalePrice <= 0) {
+      return { error: "Wholesale price is not set for this listing." };
+    }
+    if (listing.wholesaleMinQuantity === null || listing.wholesaleMinQuantity < 2) {
+      return { error: "Wholesale minimum quantity is not set for this listing." };
+    }
+    if (unitPrice === null) {
+      return { error: "Wholesale price is not available for this listing." };
+    }
+  } else if (unitPrice === null) {
+    return { error: "Retail price is not available for this listing." };
   }
 
   const total = unitPrice * quantity;

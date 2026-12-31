@@ -40,14 +40,24 @@ export function recordPayment(
   const id = randomUUID();
   const paidAt = outcome === "paid" ? now : null;
 
+  const db = getDb();
   try {
-    getDb()
-      .prepare(
+    const tx = db.transaction(() => {
+      db.prepare(
         `INSERT INTO payments
           (id, order_id, amount, outcome, paid_at, reference)
          VALUES (?, ?, ?, ?, ?, ?)`
-      )
-      .run(id, orderId, amount, outcome, paidAt, reference);
+      ).run(id, orderId, amount, outcome, paidAt, reference);
+
+      if (outcome === "paid") {
+        updateOrderStatus(orderId, "paid");
+      } else if (outcome === "failed") {
+        updateOrderStatus(orderId, "failed");
+      } else if (outcome === "cancelled") {
+        updateOrderStatus(orderId, "cancelled");
+      }
+    });
+    tx();
   } catch {
     const doubleCheck = getPaymentByReference(reference);
     if (doubleCheck) {
@@ -56,15 +66,7 @@ export function recordPayment(
     return { error: "The payment could not be recorded." };
   }
 
-  if (outcome === "paid") {
-    updateOrderStatus(orderId, "paid");
-  } else if (outcome === "failed") {
-    updateOrderStatus(orderId, "failed");
-  } else if (outcome === "cancelled") {
-    updateOrderStatus(orderId, "cancelled");
-  }
-
-  const row = getDb()
+  const row = db
     .prepare(`SELECT * FROM payments WHERE id = ?`)
     .get(id) as PaymentRow | undefined;
   return row ? { payment: toPayment(row) } : { error: "The payment could not be recorded." };
