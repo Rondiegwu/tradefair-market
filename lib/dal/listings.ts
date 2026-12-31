@@ -188,15 +188,36 @@ export function validateDualPricing(
   price: number | null,
   wholesalePrice: number | null,
   wholesaleMinQuantity: number | null,
+  options: { requireComplete?: boolean } = {},
 ): string | null {
+  const requireComplete = options.requireComplete === true;
   const hasWholesalePrice = wholesalePrice !== null;
   const hasWholesaleMin = wholesaleMinQuantity !== null;
 
+  if (price !== null && price <= 0) {
+    return "Price must be greater than zero.";
+  }
+
+  if (requireComplete) {
+    if (price === null) {
+      return "Retail price must be greater than zero.";
+    }
+    if (!hasWholesalePrice) {
+      return "Wholesale price is required.";
+    }
+    if (!hasWholesaleMin) {
+      return "Wholesale minimum quantity is required.";
+    }
+  }
+
   if (hasWholesalePrice || hasWholesaleMin) {
+    if (price === null || price <= 0) {
+      return "Retail price must be greater than zero when wholesale pricing is set.";
+    }
     if (wholesalePrice === null || wholesalePrice <= 0) {
       return "Wholesale price must be greater than zero.";
     }
-    if (price !== null && wholesalePrice >= price) {
+    if (wholesalePrice >= price) {
       return "Wholesale price must be lower than the retail price.";
     }
     if (
@@ -209,6 +230,7 @@ export function validateDualPricing(
   }
   return null;
 }
+
 export function getPublishErrors(listing: ListingWithDetails): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!listing.title) {
@@ -220,13 +242,33 @@ export function getPublishErrors(listing: ListingWithDetails): Record<string, st
   if (listing.price === null || listing.price <= 0) {
     errors.price = "Price must be greater than zero.";
   }
+  if (listing.wholesalePrice === null) {
+    errors.wholesalePrice = "Add a wholesale price before publishing.";
+  }
+  if (listing.wholesaleMinQuantity === null) {
+    errors.wholesaleMinQuantity =
+      "Add a wholesale minimum quantity before publishing.";
+  }
   const dualError = validateDualPricing(
     listing.price,
     listing.wholesalePrice,
     listing.wholesaleMinQuantity,
+    { requireComplete: true },
   );
   if (dualError) {
-    if (listing.wholesalePrice === null || listing.wholesalePrice <= 0 || (listing.price !== null && listing.wholesalePrice >= listing.price)) {
+    if (
+      listing.price === null ||
+      listing.price <= 0 ||
+      dualError.startsWith("Retail price") ||
+      dualError.startsWith("Price must")
+    ) {
+      errors.price = dualError;
+    } else if (
+      listing.wholesalePrice === null ||
+      listing.wholesalePrice <= 0 ||
+      (listing.price !== null && listing.wholesalePrice >= listing.price) ||
+      dualError.startsWith("Wholesale price")
+    ) {
       errors.wholesalePrice = dualError;
     } else {
       errors.wholesaleMinQuantity = dualError;
@@ -406,6 +448,7 @@ export async function updateListing(
     input.price,
     input.wholesalePrice,
     input.wholesaleMinQuantity,
+    { requireComplete: existing.status === "published" },
   );
   if (dualError) {
     return { error: dualError };

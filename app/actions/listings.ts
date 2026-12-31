@@ -5,8 +5,10 @@ import { revalidatePath } from "next/cache";
 import { getSessionSellerId } from "@/lib/auth/session";
 import {
   createListing,
+  getListingById,
   publishListing,
   updateListing,
+  validateDualPricing,
   type ListingInput,
 } from "@/lib/dal/listings";
 import { addPhotoToListing } from "@/lib/dal/photos";
@@ -32,16 +34,48 @@ function readSpecifications(formData: FormData): Record<string, string> {
   return specifications;
 }
 
-function readListingInput(formData: FormData): ListingInput {
+function readListingInput(
+  formData: FormData,
+): { input: ListingInput } | { error: string } {
+  const priceRaw = trimToNull(formData.get("price"));
+  const wholesalePriceRaw = trimToNull(formData.get("wholesalePrice"));
+  const wholesaleMinRaw = trimToNull(formData.get("wholesaleMinQuantity"));
+  const price = parsePrice(formData.get("price"));
+  const wholesalePrice = parsePrice(formData.get("wholesalePrice"));
+  const wholesaleMinQuantity = parseInteger(formData.get("wholesaleMinQuantity"));
+
+  if (priceRaw !== null && price === null) {
+    return { error: "Retail price must be a number greater than zero." };
+  }
+  if (wholesalePriceRaw !== null && wholesalePrice === null) {
+    return { error: "Wholesale price must be a number greater than zero." };
+  }
+  if (wholesaleMinRaw !== null && wholesaleMinQuantity === null) {
+    return {
+      error: "Wholesale minimum quantity must be a whole number of at least 2.",
+    };
+  }
+
+  const dualError = validateDualPricing(
+    price,
+    wholesalePrice,
+    wholesaleMinQuantity,
+  );
+  if (dualError) {
+    return { error: dualError };
+  }
+
   return {
-    title: trimToNull(formData.get("title")),
-    description: trimToNull(formData.get("description")),
-    price: parsePrice(formData.get("price")),
-    wholesalePrice: parsePrice(formData.get("wholesalePrice")),
-    wholesaleMinQuantity: parseInteger(formData.get("wholesaleMinQuantity")),
-    availability: parseAvailability(formData.get("availability")),
-    categoryId: trimToNull(formData.get("categoryId")),
-    specifications: readSpecifications(formData),
+    input: {
+      title: trimToNull(formData.get("title")),
+      description: trimToNull(formData.get("description")),
+      price,
+      wholesalePrice,
+      wholesaleMinQuantity,
+      availability: parseAvailability(formData.get("availability")),
+      categoryId: trimToNull(formData.get("categoryId")),
+      specifications: readSpecifications(formData),
+    },
   };
 }
 
@@ -87,7 +121,29 @@ export async function saveListingAction(
 
   const listingId = trimToNull(formData.get("listingId"));
   const intent = String(formData.get("intent") ?? "save");
-  const input = readListingInput(formData);
+  const parsed = readListingInput(formData);
+  if ("error" in parsed) {
+    return { error: parsed.error };
+  }
+  const input = parsed.input;
+
+  if (listingId) {
+    const existing = getListingById(listingId);
+    if (!existing || existing.ownerId !== sellerId) {
+      return { error: "You can only change prices on a listing you own." };
+    }
+    if (existing.status === "published") {
+      const publishedPricingError = validateDualPricing(
+        input.price,
+        input.wholesalePrice,
+        input.wholesaleMinQuantity,
+        { requireComplete: true },
+      );
+      if (publishedPricingError) {
+        return { error: publishedPricingError };
+      }
+    }
+  }
 
   const saved = listingId
     ? await updateListing(listingId, input)

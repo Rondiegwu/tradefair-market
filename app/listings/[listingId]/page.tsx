@@ -22,22 +22,57 @@ async function ListingContent({
       {listing.status === "draft" ? (
         <p className="text-sm font-medium">Draft — only you can see this listing.</p>
       ) : null}
-      <div className="flex flex-col gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-4">
-        <p className="text-xl font-semibold">
-          {listing.price !== null ? `$${listing.price.toFixed(2)} USD` : "Price not set"}
-          <span className="ml-2 text-sm font-normal text-zinc-600">(Retail price)</span>
-        </p>
-        {listing.wholesalePrice !== null && listing.wholesaleMinQuantity !== null ? (
-          <p className="text-lg">
-            ${listing.wholesalePrice.toFixed(2)} USD{" "}
-            <span className="text-sm font-normal text-zinc-600">
-              (Wholesale price for orders of {listing.wholesaleMinQuantity} units or more)
-            </span>
+      <section
+        aria-labelledby="listing-pricing-heading"
+        className="flex flex-col gap-3 rounded-md border border-zinc-200 bg-zinc-50 p-4"
+      >
+        <h2 id="listing-pricing-heading" className="text-lg font-medium">
+          Pricing
+        </h2>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <dt className="text-sm font-medium text-zinc-600">Retail price</dt>
+            <dd className="text-xl font-semibold">
+              {listing.price !== null
+                ? `$${listing.price.toFixed(2)} USD`
+                : "Price not set"}
+            </dd>
+          </div>
+          {listing.wholesalePrice !== null &&
+          listing.wholesaleMinQuantity !== null ? (
+            <>
+              <div>
+                <dt className="text-sm font-medium text-zinc-600">
+                  Wholesale price
+                </dt>
+                <dd className="text-xl font-semibold">
+                  ${listing.wholesalePrice.toFixed(2)} USD
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-zinc-600">
+                  Wholesale minimum quantity
+                </dt>
+                <dd className="text-lg">
+                  {listing.wholesaleMinQuantity} units
+                </dd>
+              </div>
+            </>
+          ) : null}
+        </dl>
+        {listing.wholesalePrice !== null &&
+        listing.wholesaleMinQuantity !== null ? (
+          <p className="text-sm text-zinc-600">
+            Retail price applies below {listing.wholesaleMinQuantity} units.
+            Wholesale price applies from {listing.wholesaleMinQuantity} units.
           </p>
         ) : (
-          <p className="text-sm text-zinc-600">Wholesale pricing not set (retail applies for all quantities).</p>
+          <p className="text-sm text-zinc-600">
+            Wholesale pricing is not set. The retail price applies to every
+            quantity.
+          </p>
         )}
-      </div>
+      </section>
       <p>
         {listing.availability === "unavailable"
           ? "Currently unavailable"
