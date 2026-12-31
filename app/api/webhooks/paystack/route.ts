@@ -93,6 +93,17 @@ export async function POST(request: Request): Promise<Response> {
     return new Response("Order not found", { status: 404 });
   }
 
+  // Reject orders in terminal states that cannot transition to paid
+  const terminalStatuses = new Set<string>(["cancelled", "refunded", "fulfilled"]);
+  if (terminalStatuses.has(order.status)) {
+    console.warn("Order in terminal state, rejecting payment", {
+      orderId,
+      reference,
+      orderStatus: order.status,
+    });
+    return new Response("Order cannot be paid in current state", { status: 409 });
+  }
+
   // Verify currency and amount
   if (currency !== "NGN") {
     console.warn("Currency mismatch", { expected: "NGN", actual: currency, reference });
