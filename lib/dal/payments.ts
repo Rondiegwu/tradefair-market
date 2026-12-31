@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
-import { updateOrderStatus } from "@/lib/dal/orders";
+import { transitionOrderStatus, type TransitionOrderResult } from "@/lib/dal/orders";
 import type { Payment, PaymentOutcome } from "@/lib/types";
 
 type PaymentRow = {
@@ -25,6 +25,13 @@ function toPayment(row: PaymentRow): Payment & { reference: string } {
   };
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  if (error instanceof Error) {
+    return error.message.includes("UNIQUE constraint failed") || error.message.includes("SQLITE_CONSTRAINT");
+  }
+  return false;
+}
+
 export function recordPayment(
   orderId: string,
   amount: number,
@@ -41,6 +48,7 @@ export function recordPayment(
   const paidAt = outcome === "paid" ? now : null;
 
   const db = getDb();
+  let orderTransitionFailed = false;
   try {
     const tx = db.transaction(() => {
       db.prepare(
@@ -49,18 +57,28 @@ export function recordPayment(
          VALUES (?, ?, ?, ?, ?, ?)`
       ).run(id, orderId, amount, outcome, paidAt, reference);
 
+      let targetStatus: "paid" | "cancelled" | null = null;
       if (outcome === "paid") {
-        updateOrderStatus(orderId, "paid");
-      } else if (outcome === "failed") {
-        updateOrderStatus(orderId, "failed");
+        targetStatus = "paid";
       } else if (outcome === "cancelled") {
-        updateOrderStatus(orderId, "cancelled");
+        targetStatus = "cancelled";
+      }
+
+      if (targetStatus) {
+        const result: TransitionOrderResult = transitionOrderStatus(orderId, targetStatus);
+        if ("conflict" in result || "error" in result) {
+          orderTransitionFailed = true;
+          throw new Error(result.error);
+        }
       }
     });
     tx();
-  } catch {
+  } catch (error) {
+    if (orderTransitionFailed) {
+      return { error: "The payment could not be recorded." };
+    }
     const doubleCheck = getPaymentByReference(reference);
-    if (doubleCheck) {
+    if (doubleCheck && isUniqueConstraintError(error)) {
       return { payment: doubleCheck };
     }
     return { error: "The payment could not be recorded." };
