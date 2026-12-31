@@ -22,9 +22,22 @@ async function ListingContent({
       {listing.status === "draft" ? (
         <p className="text-sm font-medium">Draft — only you can see this listing.</p>
       ) : null}
-      <p className="text-xl">
-        {listing.price !== null ? `$${listing.price.toFixed(2)} USD` : "Price not set"}
-      </p>
+      <div className="flex flex-col gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-4">
+        <p className="text-xl font-semibold">
+          {listing.price !== null ? `$${listing.price.toFixed(2)} USD` : "Price not set"}
+          <span className="ml-2 text-sm font-normal text-zinc-600">(Retail price)</span>
+        </p>
+        {listing.wholesalePrice !== null && listing.wholesaleMinQuantity !== null ? (
+          <p className="text-lg">
+            ${listing.wholesalePrice.toFixed(2)} USD{" "}
+            <span className="text-sm font-normal text-zinc-600">
+              (Wholesale price for orders of {listing.wholesaleMinQuantity} units or more)
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-zinc-600">Wholesale pricing not set (retail applies for all quantities).</p>
+        )}
+      </div>
       <p>
         {listing.availability === "unavailable"
           ? "Currently unavailable"

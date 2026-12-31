@@ -73,9 +73,9 @@
 - [X] T015 [US2] Implement dual pricing save and validation in `lib/dal/listings.ts` for `Listing.wholesalePrice`, `Listing.wholesaleMinQuantity`, enforcing prices greater than zero, wholesale price lower than retail, and minimum quantity a whole number of at least 2
 - [X] T016 [US2] Extend listing save and publish in `app/actions/listings.ts` to accept `wholesalePrice` and `wholesaleMinQuantity` per `specs/004-catalog-browse-checkout/contracts/listing-actions.md`
 - [X] T017 [US2] Add wholesale price and wholesale minimum quantity fields to `app/components/listing-form.tsx` with validation errors
-- [ ] T018 [US2] Show the retail price, wholesale price, and wholesale minimum quantity on `app/listings/[listingId]/page.tsx` for active listings
-- [ ] T019 [US2] Refuse missing or invalid dual pricing on save and publish per FR-005 and FR-006 in `lib/dal/listings.ts` and `app/actions/listings.ts`
-- [ ] T020 [US2] Refuse price changes by someone who does not own the listing per FR-015 in `lib/dal/listings.ts` and `app/actions/listings.ts`
+- [X] T018 [US2] Show the retail price, wholesale price, and wholesale minimum quantity on `app/listings/[listingId]/page.tsx` for active listings
+- [X] T019 [US2] Refuse missing or invalid dual pricing on save and publish per FR-005 and FR-006 in `lib/dal/listings.ts` and `app/actions/listings.ts`
+- [X] T020 [US2] Refuse price changes by someone who does not own the listing per FR-015 in `lib/dal/listings.ts` and `app/actions/listings.ts`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
