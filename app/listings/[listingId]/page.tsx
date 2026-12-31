@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getVisibleListing } from "@/lib/dal/listings";
+import { ListingActions } from "./ListingActions";
 
 async function ListingContent({
   params,
@@ -119,6 +120,14 @@ async function ListingContent({
           />
         ))}
       </div>
+
+      {/* Order Actions */}
+      {listing.status !== "draft" && listing.availability !== "unavailable" && (
+        <section aria-labelledby="order-actions-heading" className="flex flex-col gap-3 pt-4 border-t border-zinc-200">
+          <h2 id="order-actions-heading" className="text-lg font-medium">Place an order</h2>
+          <ListingActions listing={listing} />
+        </section>
+      )}
     </main>
   );
 }

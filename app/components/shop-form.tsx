@@ -64,6 +64,25 @@ export function ShopForm({ shop }: ShopFormProps) {
           <p className="text-sm text-red-700">{state.fieldErrors.zone}</p>
         ) : null}
       </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="whatsappNumber" className="text-sm font-medium">
+          WhatsApp number
+        </label>
+        <input
+          id="whatsappNumber"
+          name="whatsappNumber"
+          type="tel"
+          defaultValue={shop?.whatsappNumber ?? ""}
+          placeholder="+234 800 000 0000"
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+        />
+        {state.fieldErrors?.whatsappNumber ? (
+          <p className="text-sm text-red-700">{state.fieldErrors.whatsappNumber}</p>
+        ) : null}
+        <p className="text-xs text-zinc-600">
+          Used for pre-filled WhatsApp order links from your listings.
+        </p>
+      </div>
       {state.error ? (
         <p role="alert" className="text-sm text-red-700">
           {state.error}

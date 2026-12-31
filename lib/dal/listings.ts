@@ -9,6 +9,7 @@ import {
   getCategoryDescendantIds,
   getCategoryPath,
 } from "@/lib/dal/categories";
+import { getShopByVendorId } from "@/lib/dal/shops";
 import { getSessionSellerId } from "@/lib/auth/session";
 import { MARKETPLACE_CURRENCY } from "@/lib/validation";
 import type {
@@ -116,6 +117,7 @@ function withDetails(listing: ListingRecord): ListingWithDetails | null {
   const category = listing.categoryId
     ? getCategoryById(listing.categoryId)
     : null;
+  const shop = getShopByVendorId(listing.ownerId);
   return {
     ...listing,
     owner,
@@ -124,6 +126,7 @@ function withDetails(listing: ListingRecord): ListingWithDetails | null {
       ? getCategoryPath(listing.categoryId)
       : { names: [] },
     specificationDefinitions: category?.specificationDefinitions ?? [],
+    shop: shop ?? null,
   };
 }
 

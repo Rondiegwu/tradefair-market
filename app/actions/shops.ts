@@ -14,6 +14,9 @@ function refreshShop(vendorId: string): void {
   revalidatePath("/seller/shop");
   revalidatePath(`/shops/${vendorId}`);
   revalidatePath("/admin/shops");
+  // Also revalidate listing pages that might show WhatsApp links
+  revalidatePath("/listings");
+  revalidatePath("/catalog");
 }
 
 export async function saveShopAction(
@@ -29,6 +32,7 @@ export async function saveShopAction(
     plazaName: trimToNull(formData.get("plazaName")),
     shopNumber: trimToNull(formData.get("shopNumber")),
     zone: parseMarketZone(formData.get("zone")),
+    whatsappNumber: trimToNull(formData.get("whatsappNumber")),
   });
 
   if (!saved.shop) {

@@ -100,6 +100,7 @@ export type ListingWithDetails = ListingRecord & {
   photos: ListingPhotoRecord[];
   categoryPath: CategoryPath;
   specificationDefinitions: SpecificationDefinition[];
+  shop: ShopProfileRecord | null;
 };
 
 export type ShopProfileRecord = {

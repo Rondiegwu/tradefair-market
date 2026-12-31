@@ -28,6 +28,7 @@ export type ShopInput = {
   plazaName: string | null;
   shopNumber: string | null;
   zone: MarketZone | null;
+  whatsappNumber: string | null;
 };
 
 export type ShopSaveResult = {
@@ -163,6 +164,7 @@ export async function saveOwnedShop(input: ShopInput): Promise<ShopSaveResult> {
   const plazaName = input.plazaName as string;
   const shopNumber = input.shopNumber as string;
   const zone = input.zone as MarketZone;
+  const whatsappNumber = input.whatsappNumber ?? null;
   const now = new Date().toISOString();
   const existing = getShopRowByVendorId(vendorId);
 
@@ -173,7 +175,7 @@ export async function saveOwnedShop(input: ShopInput): Promise<ShopSaveResult> {
          SET plaza_name = ?, shop_number = ?, zone = ?, whatsapp_number = ?, updated_at = ?
          WHERE vendor_id = ?`,
       )
-      .run(plazaName, shopNumber, zone, existing.whatsapp_number, now, vendorId);
+      .run(plazaName, shopNumber, zone, whatsappNumber, now, vendorId);
   } else {
     getDb()
       .prepare(
@@ -182,7 +184,7 @@ export async function saveOwnedShop(input: ShopInput): Promise<ShopSaveResult> {
            created_at, updated_at
          ) VALUES (?, ?, ?, ?, ?, 'unverified', ?, ?, ?)`,
       )
-      .run(randomUUID(), vendorId, plazaName, shopNumber, zone, null, now, now);
+      .run(randomUUID(), vendorId, plazaName, shopNumber, zone, whatsappNumber, now, now);
   }
 
   const shop = getShopByVendorId(vendorId);

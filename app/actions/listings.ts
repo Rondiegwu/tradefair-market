@@ -85,8 +85,11 @@ function refreshListing(listingId: string, categoryId?: string | null): void {
   revalidatePath(`/seller/listings/${listingId}/edit`);
   revalidatePath("/categories");
   revalidatePath("/categories/[categoryId]", "page");
+  revalidatePath("/catalog");
+  revalidatePath("/catalog/[categoryId]", "page");
   if (categoryId) {
     revalidatePath(`/categories/${categoryId}`);
+    revalidatePath(`/catalog/${categoryId}`);
   }
 }
 
