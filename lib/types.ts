@@ -3,6 +3,9 @@ export type Availability = "available" | "unavailable";
 export type PhotoContentType = "image/jpeg" | "image/png" | "image/webp";
 export type MarketZone = "Trade Fair" | "Balogun";
 export type VerificationStatus = "unverified" | "verified";
+export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
+export type PriceTier = "retail" | "wholesale";
+export type PaymentOutcome = "paid" | "failed" | "cancelled";
 
 export type SellerRecord = {
   id: string;
@@ -68,6 +71,8 @@ export type ListingRecord = {
   title: string | null;
   description: string | null;
   price: number | null;
+  wholesalePrice: number | null;
+  wholesaleMinQuantity: number | null;
   currency: "USD";
   availability: Availability | null;
   status: ListingStatus;
@@ -76,6 +81,8 @@ export type ListingRecord = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type Listing = ListingRecord;
 
 export type ListingPhotoRecord = {
   id: string;
@@ -102,9 +109,12 @@ export type ShopProfileRecord = {
   shopNumber: string;
   zone: MarketZone;
   verificationStatus: VerificationStatus;
+  whatsappNumber: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type ShopProfile = ShopProfileRecord;
 
 export type ShopProfileWithVendor = ShopProfileRecord & {
   vendor: Vendor;
@@ -113,6 +123,33 @@ export type ShopProfileWithVendor = ShopProfileRecord & {
 export type VerificationBadgeState = {
   visible: boolean;
   label: string;
+};
+
+export type Order = {
+  id: string;
+  listingId: string;
+  sellerId: string;
+  quantity: number;
+  priceTier: PriceTier;
+  unitPrice: number;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
+};
+
+export type OrderRecord = Order;
+
+export type Payment = {
+  id: string;
+  orderId: string;
+  amount: number;
+  outcome: PaymentOutcome;
+  paidAt: string | null;
+  reference?: string;
+};
+
+export type PaymentRecord = Payment & {
+  reference: string;
 };
 
 export type SessionData = {

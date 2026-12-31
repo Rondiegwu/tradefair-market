@@ -35,7 +35,7 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 Add dual pricing, order, payment, and WhatsApp types in `lib/types.ts` for `Listing.wholesalePrice`, `Listing.wholesaleMinQuantity`, `ShopProfile.whatsappNumber`, `Order.id`, `Order.listingId`, `Order.sellerId`, `Order.quantity`, `Order.priceTier`, `Order.unitPrice`, `Order.total`, `Order.status`, `Order.createdAt`, `Payment.id`, `Payment.orderId`, `Payment.amount`, `Payment.outcome`, `Payment.paidAt` from `data-model.md`
+- [X] T003 Add dual pricing, order, payment, and WhatsApp types in `lib/types.ts` for `Listing.wholesalePrice`, `Listing.wholesaleMinQuantity`, `ShopProfile.whatsappNumber`, `Order.id`, `Order.listingId`, `Order.sellerId`, `Order.quantity`, `Order.priceTier`, `Order.unitPrice`, `Order.total`, `Order.status`, `Order.createdAt`, `Payment.id`, `Payment.orderId`, `Payment.amount`, `Payment.outcome`, `Payment.paidAt` from `data-model.md`
 - [ ] T004 Add `wholesale_price` and `wholesale_min_quantity` columns to `listings`, `whatsapp_number` column to `shop_profiles`, and new `orders` and `payments` tables in `lib/db/schema.ts` from `data-model.md`
 - [ ] T005 Upgrade existing SQLite in `lib/db/client.ts` so missing listing dual-pricing columns, `shop_profiles.whatsapp_number`, and `orders`/`payments` tables are added on startup
 - [ ] T006 Implement active listing catalog reads with category-descendant inclusion in `lib/dal/listings.ts` for `Listing.id`, `Listing.ownerId`, `Listing.title`, `Listing.price`, `Listing.wholesalePrice`, `Listing.wholesaleMinQuantity`, `Listing.availability`, `Listing.status`, `Listing.categoryId` from `data-model.md`
