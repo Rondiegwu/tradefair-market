@@ -218,6 +218,21 @@ export function listPublishedListingsForCategory(
     .filter((listing): listing is ListingWithDetails => listing !== null);
 }
 
+export function listActiveListings(): ListingWithDetails[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT ${LISTING_COLUMNS}
+       FROM listings
+       WHERE status = 'published' AND availability = 'available'
+       ORDER BY updated_at DESC`,
+    )
+    .all() as ListingRow[];
+  return rows
+    .map(toListing)
+    .map(withDetails)
+    .filter((listing): listing is ListingWithDetails => listing !== null);
+}
+
 function resolveCatalog(
   categoryId: string | null | undefined,
   specifications: Record<string, string> | undefined,

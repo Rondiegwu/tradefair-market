@@ -24,8 +24,8 @@
 
 **Purpose**: Add catalog browse, checkout, and payment routes on the existing Next.js app
 
-- [ ] T001 Create `app/catalog/`, `app/listings/[listingId]/checkout/`, `lib/dal/orders.ts`, `lib/dal/payments.ts`, and `app/actions/orders.ts` per `specs/004-catalog-browse-checkout/plan.md`
-- [ ] T002 [P] Add non-secret placeholders for `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` in `.env.example`
+- [X] T001 Create `app/catalog/`, `app/listings/[listingId]/checkout/`, `lib/dal/orders.ts`, `lib/dal/payments.ts`, and `app/actions/orders.ts` per `specs/004-catalog-browse-checkout/plan.md`
+- [X] T002 [P] Add non-secret placeholders for `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` in `.env.example`
 
 ---
 
