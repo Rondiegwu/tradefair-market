@@ -19,6 +19,7 @@ type ShopRow = {
   shop_number: string;
   zone: string;
   verification_status: string;
+  whatsapp_number: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -55,6 +56,7 @@ function toShop(row: ShopRow): ShopProfileRecord | null {
     shopNumber: row.shop_number,
     zone: row.zone,
     verificationStatus: row.verification_status,
+    whatsappNumber: row.whatsapp_number,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -82,7 +84,7 @@ function withVendor(shop: ShopProfileRecord): ShopProfileWithVendor | null {
 function getShopRowByVendorId(vendorId: string): ShopRow | undefined {
   return getDb()
     .prepare(
-      `SELECT id, vendor_id, plaza_name, shop_number, zone, verification_status, created_at, updated_at
+      `SELECT id, vendor_id, plaza_name, shop_number, zone, verification_status, whatsapp_number, created_at, updated_at
        FROM shop_profiles WHERE vendor_id = ?`,
     )
     .get(vendorId) as ShopRow | undefined;
@@ -91,7 +93,7 @@ function getShopRowByVendorId(vendorId: string): ShopRow | undefined {
 function getShopRowById(shopId: string): ShopRow | undefined {
   return getDb()
     .prepare(
-      `SELECT id, vendor_id, plaza_name, shop_number, zone, verification_status, created_at, updated_at
+      `SELECT id, vendor_id, plaza_name, shop_number, zone, verification_status, whatsapp_number, created_at, updated_at
        FROM shop_profiles WHERE id = ?`,
     )
     .get(shopId) as ShopRow | undefined;
@@ -168,18 +170,19 @@ export async function saveOwnedShop(input: ShopInput): Promise<ShopSaveResult> {
     getDb()
       .prepare(
         `UPDATE shop_profiles
-         SET plaza_name = ?, shop_number = ?, zone = ?, updated_at = ?
+         SET plaza_name = ?, shop_number = ?, zone = ?, whatsapp_number = ?, updated_at = ?
          WHERE vendor_id = ?`,
       )
-      .run(plazaName, shopNumber, zone, now, vendorId);
+      .run(plazaName, shopNumber, zone, existing.whatsapp_number, now, vendorId);
   } else {
     getDb()
       .prepare(
         `INSERT INTO shop_profiles (
-           id, vendor_id, plaza_name, shop_number, zone, verification_status, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, 'unverified', ?, ?)`,
+           id, vendor_id, plaza_name, shop_number, zone, verification_status, whatsapp_number,
+           created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, 'unverified', ?, ?, ?)`,
       )
-      .run(randomUUID(), vendorId, plazaName, shopNumber, zone, now, now);
+      .run(randomUUID(), vendorId, plazaName, shopNumber, zone, null, now, now);
   }
 
   const shop = getShopByVendorId(vendorId);

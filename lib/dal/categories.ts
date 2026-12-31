@@ -89,6 +89,23 @@ export function getCategoryById(id: string): CategoryRecord | null {
   return row ? toCategory(row) : null;
 }
 
+export function getCategoryDescendantIds(categoryId: string): string[] {
+  const allCategories = listCategories();
+  const result: string[] = [categoryId];
+  const queue: string[] = [categoryId];
+
+  while (queue.length > 0) {
+    const parentId = queue.shift()!;
+    for (const cat of allCategories) {
+      if (cat.parentId === parentId && !result.includes(cat.id)) {
+        result.push(cat.id);
+        queue.push(cat.id);
+      }
+    }
+  }
+
+  return result;
+}
 export function getCategoryPath(categoryId: string): CategoryPath {
   const names: string[] = [];
   const seen = new Set<string>();

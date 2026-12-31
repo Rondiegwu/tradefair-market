@@ -2,20 +2,21 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
+import type { Order, OrderStatus, PriceTier } from "@/lib/types";
 
 type OrderRow = {
   id: string;
   listing_id: string;
   seller_id: string;
   quantity: number;
-  price_tier: string;
+  price_tier: PriceTier;
   unit_price: number;
   total: number;
-  status: string;
+  status: OrderStatus;
   created_at: string;
 };
 
-function toOrder(row: OrderRow) {
+function toOrder(row: OrderRow): Order {
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -33,10 +34,10 @@ export function createOrder(
   listingId: string,
   sellerId: string,
   quantity: number,
-  priceTier: string,
+  priceTier: PriceTier,
   unitPrice: number,
   total: number,
-): { order?: ReturnType<typeof toOrder>; error?: string } {
+): { order?: Order; error?: string } {
   const now = new Date().toISOString();
   const id = randomUUID();
   getDb()
@@ -52,7 +53,20 @@ export function createOrder(
   return row ? { order: toOrder(row) } : { error: "The order could not be created." };
 }
 
-export function getOrder(orderId: string): ReturnType<typeof toOrder> | null {
+export function updateOrderStatus(
+  orderId: string,
+  status: OrderStatus,
+): { order?: Order; error?: string } {
+  getDb()
+    .prepare(`UPDATE orders SET status = ? WHERE id = ?`)
+    .run(status, orderId);
+  const row = getDb()
+    .prepare(`SELECT * FROM orders WHERE id = ?`)
+    .get(orderId) as OrderRow | undefined;
+  return row ? { order: toOrder(row) } : { error: "The order could not be updated." };
+}
+
+export function getOrder(orderId: string): Order | null {
   const row = getDb()
     .prepare(`SELECT * FROM orders WHERE id = ?`)
     .get(orderId) as OrderRow | undefined;

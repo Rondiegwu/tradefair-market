@@ -20,6 +20,9 @@ export async function SiteHeader() {
           <Link href="/categories" className="underline">
             Categories
           </Link>
+          <Link href="/catalog" className="underline">
+            Catalog
+          </Link>
           {seller ? (
             <>
               <span>{seller.displayName}</span>

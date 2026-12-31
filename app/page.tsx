@@ -22,6 +22,12 @@ export default function Home() {
           Browse categories
         </Link>
         <Link
+          href="/catalog"
+          className="rounded-md border border-zinc-400 px-4 py-2 text-center font-medium"
+        >
+          Browse catalog
+        </Link>
+        <Link
           href="/seller/listings/new"
           className="rounded-md border border-zinc-400 px-4 py-2 text-center font-medium"
         >

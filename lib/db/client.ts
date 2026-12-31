@@ -35,16 +35,43 @@ export function getDb(): Database.Database {
 }
 
 function ensureListingCatalogColumns(database: Database.Database): void {
-  const columns = database.prepare("PRAGMA table_info(listings)").all() as {
-    name: string;
-  }[];
-  const names = new Set(columns.map((column) => column.name));
-  if (!names.has("category_id")) {
+  const listingColumns = database
+    .prepare("PRAGMA table_info(listings)")
+    .all() as { name: string }[];
+  const listingNames = new Set(listingColumns.map((column) => column.name));
+  if (!listingNames.has("category_id")) {
     database.exec("ALTER TABLE listings ADD COLUMN category_id TEXT");
   }
-  if (!names.has("specifications")) {
+  if (!listingNames.has("specifications")) {
     database.exec(
       "ALTER TABLE listings ADD COLUMN specifications TEXT NOT NULL DEFAULT '{}'",
     );
   }
+  if (!listingNames.has("wholesale_price")) {
+    database.exec("ALTER TABLE listings ADD COLUMN wholesale_price REAL");
+  }
+  if (!listingNames.has("wholesale_min_quantity")) {
+    database.exec(
+      "ALTER TABLE listings ADD COLUMN wholesale_min_quantity INTEGER",
+    );
+  }
+
+  const shopColumns = database
+    .prepare("PRAGMA table_info(shop_profiles)")
+    .all() as { name: string }[];
+  const shopNames = new Set(shopColumns.map((column) => column.name));
+  if (!shopNames.has("whatsapp_number")) {
+    database.exec("ALTER TABLE shop_profiles ADD COLUMN whatsapp_number TEXT");
+  }
+
+  const paymentColumns = database
+    .prepare("PRAGMA table_info(payments)")
+    .all() as { name: string }[];
+  const paymentNames = new Set(paymentColumns.map((column) => column.name));
+  if (paymentNames.size > 0 && !paymentNames.has("reference")) {
+    database.exec("ALTER TABLE payments ADD COLUMN reference TEXT");
+  }
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_reference ON payments(reference)",
+  );
 }

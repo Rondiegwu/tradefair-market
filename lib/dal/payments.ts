@@ -2,40 +2,68 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
+import { updateOrderStatus } from "@/lib/dal/orders";
+import type { Payment, PaymentOutcome } from "@/lib/types";
 
 type PaymentRow = {
   id: string;
   order_id: string;
   amount: number;
-  outcome: string;
+  outcome: PaymentOutcome;
   paid_at: string | null;
+  reference: string;
 };
 
-function toPayment(row: PaymentRow) {
+function toPayment(row: PaymentRow): Payment & { reference: string } {
   return {
     id: row.id,
     orderId: row.order_id,
     amount: row.amount,
     outcome: row.outcome,
     paidAt: row.paid_at,
+    reference: row.reference,
   };
 }
 
 export function recordPayment(
   orderId: string,
   amount: number,
-  outcome: string,
-): { payment?: ReturnType<typeof toPayment>; error?: string } {
+  outcome: PaymentOutcome,
+  reference: string,
+): { payment?: Payment & { reference: string }; error?: string } {
+  const existing = getPaymentByReference(reference);
+  if (existing) {
+    return { payment: existing };
+  }
+
   const now = new Date().toISOString();
   const id = randomUUID();
   const paidAt = outcome === "paid" ? now : null;
-  getDb()
-    .prepare(
-      `INSERT INTO payments
-        (id, order_id, amount, outcome, paid_at)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-    .run(id, orderId, amount, outcome, paidAt);
+
+  try {
+    getDb()
+      .prepare(
+        `INSERT INTO payments
+          (id, order_id, amount, outcome, paid_at, reference)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, orderId, amount, outcome, paidAt, reference);
+  } catch {
+    const doubleCheck = getPaymentByReference(reference);
+    if (doubleCheck) {
+      return { payment: doubleCheck };
+    }
+    return { error: "The payment could not be recorded." };
+  }
+
+  if (outcome === "paid") {
+    updateOrderStatus(orderId, "paid");
+  } else if (outcome === "failed") {
+    updateOrderStatus(orderId, "failed");
+  } else if (outcome === "cancelled") {
+    updateOrderStatus(orderId, "cancelled");
+  }
+
   const row = getDb()
     .prepare(`SELECT * FROM payments WHERE id = ?`)
     .get(id) as PaymentRow | undefined;
@@ -44,9 +72,18 @@ export function recordPayment(
 
 export function getPaymentByOrder(
   orderId: string,
-): ReturnType<typeof toPayment> | null {
+): (Payment & { reference: string }) | null {
   const row = getDb()
     .prepare(`SELECT * FROM payments WHERE order_id = ?`)
     .get(orderId) as PaymentRow | undefined;
+  return row ? toPayment(row) : null;
+}
+
+export function getPaymentByReference(
+  reference: string,
+): (Payment & { reference: string }) | null {
+  const row = getDb()
+    .prepare(`SELECT * FROM payments WHERE reference = ?`)
+    .get(reference) as PaymentRow | undefined;
   return row ? toPayment(row) : null;
 }

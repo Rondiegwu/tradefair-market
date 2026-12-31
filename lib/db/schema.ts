@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS listings (
   title TEXT,
   description TEXT,
   price REAL,
+  wholesale_price REAL,
+  wholesale_min_quantity INTEGER,
   currency TEXT NOT NULL DEFAULT 'USD',
   availability TEXT,
   status TEXT NOT NULL,
@@ -60,8 +62,33 @@ CREATE TABLE IF NOT EXISTS shop_profiles (
   shop_number TEXT NOT NULL,
   zone TEXT NOT NULL,
   verification_status TEXT NOT NULL,
+  whatsapp_number TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (vendor_id) REFERENCES sellers(id)
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  listing_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL,
+  price_tier TEXT NOT NULL,
+  unit_price REAL NOT NULL,
+  total REAL NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (listing_id) REFERENCES listings(id),
+  FOREIGN KEY (seller_id) REFERENCES sellers(id)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  outcome TEXT NOT NULL,
+  paid_at TEXT,
+  reference TEXT NOT NULL UNIQUE,
+  FOREIGN KEY (order_id) REFERENCES orders(id)
 );
 `;

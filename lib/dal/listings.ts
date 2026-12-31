@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
 import { getSellerById } from "@/lib/dal/sellers";
 import { listPhotosForListing } from "@/lib/dal/photos";
-import { getCategoryById, getCategoryPath } from "@/lib/dal/categories";
+import {
+  getCategoryById,
+  getCategoryDescendantIds,
+  getCategoryPath,
+} from "@/lib/dal/categories";
 import { getSessionSellerId } from "@/lib/auth/session";
 import { MARKETPLACE_CURRENCY } from "@/lib/validation";
 import type {
@@ -21,6 +25,8 @@ type ListingRow = {
   title: string | null;
   description: string | null;
   price: number | null;
+  wholesale_price: number | null;
+  wholesale_min_quantity: number | null;
   currency: "USD";
   availability: Availability | null;
   status: ListingStatus;
@@ -40,7 +46,8 @@ export type ListingInput = {
 };
 
 const LISTING_COLUMNS = `
-  id, owner_id, title, description, price, currency, availability, status,
+  id, owner_id, title, description, price, wholesale_price, wholesale_min_quantity,
+  currency, availability, status,
   category_id, specifications, created_at, updated_at
 `;
 
@@ -87,6 +94,8 @@ function toListing(row: ListingRow): ListingRecord {
     title: row.title,
     description: row.description,
     price: row.price,
+    wholesalePrice: row.wholesale_price,
+    wholesaleMinQuantity: row.wholesale_min_quantity,
     currency: row.currency,
     availability: row.availability,
     status: row.status,
@@ -227,6 +236,28 @@ export function listActiveListings(): ListingWithDetails[] {
        ORDER BY updated_at DESC`,
     )
     .all() as ListingRow[];
+  return rows
+    .map(toListing)
+    .map(withDetails)
+    .filter((listing): listing is ListingWithDetails => listing !== null);
+}
+
+export function listActiveListingsForCategory(
+  categoryId: string,
+): ListingWithDetails[] {
+  const categoryIds = getCategoryDescendantIds(categoryId);
+  if (categoryIds.length === 0) {
+    return [];
+  }
+  const placeholders = categoryIds.map(() => "?").join(", ");
+  const rows = getDb()
+    .prepare(
+      `SELECT ${LISTING_COLUMNS}
+       FROM listings
+       WHERE status = 'published' AND availability = 'available' AND category_id IN (${placeholders})
+       ORDER BY updated_at DESC`,
+    )
+    .all(...categoryIds) as ListingRow[];
   return rows
     .map(toListing)
     .map(withDetails)

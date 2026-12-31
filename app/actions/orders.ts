@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { getListingById } from "@/lib/dal/listings";
 import { createOrder } from "@/lib/dal/orders";
 import { recordPayment } from "@/lib/dal/payments";
+import type { PaymentOutcome, PriceTier } from "@/lib/types";
 
 export async function startCheckoutAction(
   listingId: string,
   quantity: number,
-  priceTier: string,
+  priceTier: PriceTier,
   unitPrice: number,
   total: number,
 ): Promise<{ orderId?: string; error?: string }> {
@@ -35,9 +36,10 @@ export async function startCheckoutAction(
 export async function recordPaymentAction(
   orderId: string,
   amount: number,
-  outcome: string,
+  outcome: PaymentOutcome,
+  reference: string,
 ): Promise<{ error?: string }> {
-  const result = recordPayment(orderId, amount, outcome);
+  const result = recordPayment(orderId, amount, outcome, reference);
   if (!result.payment) {
     return { error: result.error };
   }
