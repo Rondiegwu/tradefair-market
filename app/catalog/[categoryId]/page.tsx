@@ -27,12 +27,12 @@ async function CategoryCatalogContent({
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
-      <p className="text-sm text-zinc-600">{path.names.join(" / ")}</p>
+      <p className="text-sm text-zinc-600" aria-label="Category path">{path.names.join(" / ")}</p>
       <h1 className="text-3xl font-semibold">{category.name}</h1>
       {children.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-medium">Child categories</h2>
-          <ul className="flex flex-col gap-2">
+        <section aria-labelledby="child-categories-heading" className="flex flex-col gap-3">
+          <h2 id="child-categories-heading" className="text-lg font-medium">Child categories</h2>
+          <ul className="flex flex-col gap-2" aria-label="Child categories">
             {children.map((child) => (
               <li key={child.id}>
                 <Link href={`/catalog/${child.id}`} className="underline">
@@ -43,12 +43,12 @@ async function CategoryCatalogContent({
           </ul>
         </section>
       ) : null}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Active listings</h2>
+      <section aria-labelledby="active-listings-heading" className="flex flex-col gap-3">
+        <h2 id="active-listings-heading" className="text-lg font-medium">Active listings</h2>
         {listings.length === 0 ? (
-          <p>No active listings match this category.</p>
+          <p className="text-zinc-600">No active listings match this category.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-3" aria-label="Active listings">
             {listings.map((listing) => (
               <li key={listing.id}>
                 <Link href={`/listings/${listing.id}`} className="underline">
