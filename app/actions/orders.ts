@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { getListingById } from "@/lib/dal/listings";
-import { createOrder } from "@/lib/dal/orders";
-import { recordPayment } from "@/lib/dal/payments";
+import { createOrder, getOrder } from "@/lib/dal/orders";
+import { recordPayment, getPaymentByReference } from "@/lib/dal/payments";
+import { ngnToKobo, verifyPaystackTransaction } from "@/lib/payments/paystack-verify";
 import type { PaymentOutcome, PriceTier } from "@/lib/types";
 
 function determinePriceTier(
@@ -107,7 +108,45 @@ export async function recordPaymentAction(
   outcome: PaymentOutcome,
   reference: string,
 ): Promise<{ error?: string }> {
-  const result = recordPayment(orderId, amount, outcome, reference);
+  // (1) Trim and validate reference
+  const cleanRef = reference.trim();
+  if (!cleanRef) {
+    return { error: "Payment reference is required." };
+  }
+
+  // (2) Check getPaymentByReference first
+  const existingPayment = getPaymentByReference(cleanRef);
+  if (existingPayment) {
+    if (existingPayment.orderId === orderId) {
+      // Already recorded for the same order - idempotent success
+      return {};
+    }
+    // Reference belongs to a different order
+    return { error: "Payment reference already used for a different order." };
+  }
+
+  // (3) Look up the order
+  const order = getOrder(orderId);
+  if (!order) {
+    return { error: "Order not found." };
+  }
+
+  // (4) When outcome === "paid", verify with Paystack
+  if (outcome === "paid") {
+    const secretKey = process.env.PAYSTACK_SECRET_KEY;
+    if (!secretKey) {
+      return { error: "Paystack secret key not configured." };
+    }
+
+    const expectedKobo = ngnToKobo(order.total);
+    const verification = await verifyPaystackTransaction(secretKey, cleanRef, expectedKobo);
+    if (!verification.verified) {
+      return { error: verification.error ?? "Paystack verification failed." };
+    }
+  }
+
+  // Use order.total as the amount for recordPayment
+  const result = recordPayment(orderId, order.total, outcome, cleanRef);
   if (!result.payment) {
     return { error: result.error };
   }
