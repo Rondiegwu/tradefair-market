@@ -53,9 +53,9 @@
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] Build the catalog browse page in `app/catalog/page.tsx` per `specs/004-catalog-browse-checkout/contracts/ui-routes.md` showing every active listing with a link to open it
-- [ ] T010 [US1] Build the category-filtered catalog page in `app/catalog/[categoryId]/page.tsx` showing active listings in that category and its children, with an empty-state message when none match
-- [ ] T011 [US1] Implement active listing reads filtered by category including descendants in `lib/dal/listings.ts`, refusing drafts, unpublished, and unavailable listings
+- [X] T009 [US1] Build the catalog browse page in `app/catalog/page.tsx` per `specs/004-catalog-browse-checkout/contracts/ui-routes.md` showing every active listing with a link to open it
+- [X] T010 [US1] Build the category-filtered catalog page in `app/catalog/[categoryId]/page.tsx` showing active listings in that category and its children, with an empty-state message when none match
+- [X] T011 [US1] Implement active listing reads filtered by category including descendants in `lib/dal/listings.ts`, refusing drafts, unpublished, and unavailable listings
 - [ ] T012 [US1] Refuse visitor access to draft and unavailable listings on `app/listings/[listingId]/page.tsx` and `app/catalog/[categoryId]/page.tsx`
 - [ ] T013 [US1] Show "no active listings match" message when a category filter returns zero results
 - [ ] T014 [US1] Make category browse and filter controls keyboard reachable, labeled, and usable on desktop and mobile in `app/catalog/page.tsx` and `app/catalog/[categoryId]/page.tsx`

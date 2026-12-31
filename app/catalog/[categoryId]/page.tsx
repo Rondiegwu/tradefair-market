@@ -7,8 +7,7 @@ import {
   getCategoryPath,
   listChildCategories,
 } from "@/lib/dal/categories";
-import { listPublishedListingsForCategory } from "@/lib/dal/listings";
-import type { ListingWithDetails } from "@/lib/types";
+import { listActiveListingsForCategory } from "@/lib/dal/listings";
 
 async function CategoryCatalogContent({
   params,
@@ -24,16 +23,7 @@ async function CategoryCatalogContent({
 
   const path = getCategoryPath(category.id);
   const children = listChildCategories(category.id);
-
-  const categoryIds = new Set([category.id, ...children.map((c) => c.id)]);
-  const listingMap = new Map<string, ListingWithDetails>();
-  for (const cid of categoryIds) {
-    const listings = listPublishedListingsForCategory(cid);
-    for (const listing of listings) {
-      listingMap.set(listing.id, listing);
-    }
-  }
-  const listings = Array.from(listingMap.values());
+  const listings = listActiveListingsForCategory(category.id);
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
