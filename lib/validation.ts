@@ -25,6 +25,14 @@ export function parsePrice(value: FormDataEntryValue | null): number | null {
   return Number.isFinite(price) ? price : null;
 }
 
+export function parseInteger(value: FormDataEntryValue | null): number | null {
+  if (typeof value !== "string" || value.trim() === "") {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isInteger(num) ? num : null;
+}
+
 export function parseAvailability(
   value: FormDataEntryValue | null,
 ): Availability | null {

@@ -40,6 +40,8 @@ export type ListingInput = {
   title: string | null;
   description: string | null;
   price: number | null;
+  wholesalePrice: number | null;
+  wholesaleMinQuantity: number | null;
   availability: Availability | null;
   categoryId?: string | null;
   specifications?: Record<string, string>;
@@ -182,6 +184,31 @@ export async function listSellerListings(): Promise<ListingWithDetails[]> {
     .filter((listing): listing is ListingWithDetails => listing !== null);
 }
 
+export function validateDualPricing(
+  price: number | null,
+  wholesalePrice: number | null,
+  wholesaleMinQuantity: number | null,
+): string | null {
+  const hasWholesalePrice = wholesalePrice !== null;
+  const hasWholesaleMin = wholesaleMinQuantity !== null;
+
+  if (hasWholesalePrice || hasWholesaleMin) {
+    if (wholesalePrice === null || wholesalePrice <= 0) {
+      return "Wholesale price must be greater than zero.";
+    }
+    if (price !== null && wholesalePrice >= price) {
+      return "Wholesale price must be lower than the retail price.";
+    }
+    if (
+      wholesaleMinQuantity === null ||
+      !Number.isInteger(wholesaleMinQuantity) ||
+      wholesaleMinQuantity < 2
+    ) {
+      return "Wholesale minimum quantity must be a whole number of at least 2.";
+    }
+  }
+  return null;
+}
 export function getPublishErrors(listing: ListingWithDetails): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!listing.title) {
@@ -192,6 +219,18 @@ export function getPublishErrors(listing: ListingWithDetails): Record<string, st
   }
   if (listing.price === null || listing.price <= 0) {
     errors.price = "Price must be greater than zero.";
+  }
+  const dualError = validateDualPricing(
+    listing.price,
+    listing.wholesalePrice,
+    listing.wholesaleMinQuantity,
+  );
+  if (dualError) {
+    if (listing.wholesalePrice === null || listing.wholesalePrice <= 0 || (listing.price !== null && listing.wholesalePrice >= listing.price)) {
+      errors.wholesalePrice = dualError;
+    } else {
+      errors.wholesaleMinQuantity = dualError;
+    }
   }
   if (!listing.availability) {
     errors.availability = "Choose whether the goods are available.";
@@ -306,6 +345,14 @@ export async function createListing(
   if (input.price !== null && input.price <= 0) {
     return { error: "Price must be greater than zero." };
   }
+  const dualError = validateDualPricing(
+    input.price,
+    input.wholesalePrice,
+    input.wholesaleMinQuantity,
+  );
+  if (dualError) {
+    return { error: dualError };
+  }
   const catalog = resolveCatalog(input.categoryId, input.specifications, null, {});
   if (catalog.error) {
     return { error: catalog.error };
@@ -316,8 +363,8 @@ export async function createListing(
   getDb()
     .prepare(
       `INSERT INTO listings
-        (id, owner_id, title, description, price, currency, availability, status, category_id, specifications, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
+        (id, owner_id, title, description, price, wholesale_price, wholesale_min_quantity, currency, availability, status, category_id, specifications, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -325,6 +372,8 @@ export async function createListing(
       input.title,
       input.description,
       input.price,
+      input.wholesalePrice,
+      input.wholesaleMinQuantity,
       MARKETPLACE_CURRENCY,
       input.availability,
       catalog.categoryId,
@@ -353,6 +402,14 @@ export async function updateListing(
   if (input.price !== null && input.price <= 0) {
     return { error: "Price must be greater than zero." };
   }
+  const dualError = validateDualPricing(
+    input.price,
+    input.wholesalePrice,
+    input.wholesaleMinQuantity,
+  );
+  if (dualError) {
+    return { error: dualError };
+  }
 
   const catalog = resolveCatalog(
     input.categoryId,
@@ -368,14 +425,16 @@ export async function updateListing(
   getDb()
     .prepare(
       `UPDATE listings
-       SET title = ?, description = ?, price = ?, availability = ?, currency = ?,
-           category_id = ?, specifications = ?, updated_at = ?
+       SET title = ?, description = ?, price = ?, wholesale_price = ?, wholesale_min_quantity = ?,
+           availability = ?, currency = ?, category_id = ?, specifications = ?, updated_at = ?
        WHERE id = ? AND owner_id = ?`,
     )
     .run(
       input.title,
       input.description,
       input.price,
+      input.wholesalePrice,
+      input.wholesaleMinQuantity,
       input.availability,
       MARKETPLACE_CURRENCY,
       catalog.categoryId,

@@ -12,6 +12,7 @@ import {
 import { addPhotoToListing } from "@/lib/dal/photos";
 import {
   parseAvailability,
+  parseInteger,
   parsePrice,
   trimToNull,
 } from "@/lib/validation";
@@ -36,6 +37,8 @@ function readListingInput(formData: FormData): ListingInput {
     title: trimToNull(formData.get("title")),
     description: trimToNull(formData.get("description")),
     price: parsePrice(formData.get("price")),
+    wholesalePrice: parsePrice(formData.get("wholesalePrice")),
+    wholesaleMinQuantity: parseInteger(formData.get("wholesaleMinQuantity")),
     availability: parseAvailability(formData.get("availability")),
     categoryId: trimToNull(formData.get("categoryId")),
     specifications: readSpecifications(formData),

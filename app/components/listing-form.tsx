@@ -76,7 +76,7 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="price" className="text-sm font-medium">
-          Price (USD)
+          Retail Price (USD)
         </label>
         <input
           id="price"
@@ -89,6 +89,42 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
         />
         {state.fieldErrors?.price ? (
           <p className="text-sm text-red-700">{state.fieldErrors.price}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="wholesalePrice" className="text-sm font-medium">
+          Wholesale Price (USD)
+        </label>
+        <input
+          id="wholesalePrice"
+          name="wholesalePrice"
+          type="number"
+          min="0.01"
+          step="0.01"
+          defaultValue={listing?.wholesalePrice ?? ""}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+        />
+        {state.fieldErrors?.wholesalePrice ? (
+          <p className="text-sm text-red-700">{state.fieldErrors.wholesalePrice}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="wholesaleMinQuantity" className="text-sm font-medium">
+          Wholesale Minimum Quantity
+        </label>
+        <input
+          id="wholesaleMinQuantity"
+          name="wholesaleMinQuantity"
+          type="number"
+          min="2"
+          step="1"
+          defaultValue={listing?.wholesaleMinQuantity ?? ""}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+        />
+        {state.fieldErrors?.wholesaleMinQuantity ? (
+          <p className="text-sm text-red-700">
+            {state.fieldErrors.wholesaleMinQuantity}
+          </p>
         ) : null}
       </div>
       <fieldset className="flex flex-col gap-2">
