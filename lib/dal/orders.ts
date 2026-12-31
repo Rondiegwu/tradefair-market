@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
 import type { Order, OrderStatus, PriceTier } from "@/lib/types";
+import { canTransitionOrder } from "@/lib/orders/state-machine";
 
 type OrderRow = {
   id: string;
@@ -71,4 +72,59 @@ export function getOrder(orderId: string): Order | null {
     .prepare(`SELECT * FROM orders WHERE id = ?`)
     .get(orderId) as OrderRow | undefined;
   return row ? toOrder(row) : null;
+}
+
+export type TransitionOrderResult =
+  | { order: Order }
+  | { conflict: true; error: string }
+  | { error: string };
+
+export function transitionOrderStatus(
+  orderId: string,
+  nextStatus: OrderStatus,
+): TransitionOrderResult {
+  return getDb().transaction(() => {
+    const row = getDb()
+      .prepare(`SELECT * FROM orders WHERE id = ?`)
+      .get(orderId) as OrderRow | undefined;
+
+    if (!row) {
+      return { error: "Order not found" };
+    }
+
+    const currentStatus = row.status;
+
+    if (currentStatus === nextStatus) {
+      return { order: toOrder(row) };
+    }
+
+    if (!canTransitionOrder(currentStatus, nextStatus)) {
+      const allowed = [
+        "pending -> [paid, cancelled]",
+        "paid -> [fulfilled, refunded]",
+        "fulfilled -> [refunded]",
+        "cancelled -> []",
+        "refunded -> []",
+        "failed -> []",
+      ].join("; ");
+      return {
+        conflict: true,
+        error: `Invalid status transition from ${currentStatus} to ${nextStatus}. Allowed: ${allowed}`,
+      };
+    }
+
+    const info = getDb()
+      .prepare(`UPDATE orders SET status = ? WHERE id = ? AND status = ?`)
+      .run(nextStatus, orderId, currentStatus);
+
+    if (info.changes !== 1) {
+      return { error: "The order could not be updated." };
+    }
+
+    const updatedRow = getDb()
+      .prepare(`SELECT * FROM orders WHERE id = ?`)
+      .get(orderId) as OrderRow | undefined;
+
+    return updatedRow ? { order: toOrder(updatedRow) } : { error: "The order could not be updated." };
+  })();
 }
