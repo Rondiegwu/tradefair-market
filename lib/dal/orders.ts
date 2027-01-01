@@ -45,7 +45,7 @@ export function createOrder(
     .prepare(
       `INSERT INTO orders
         (id, listing_id, seller_id, quantity, price_tier, unit_price, total, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
     )
     .run(id, listingId, sellerId, quantity, priceTier, unitPrice, total, now);
   const row = getDb()

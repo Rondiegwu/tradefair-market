@@ -37,7 +37,7 @@ export function recordPayment(
   amount: number,
   outcome: PaymentOutcome,
   reference: string,
-): { payment?: Payment & { reference: string }; error?: string } {
+): { payment?: Payment & { reference: string }; error?: string; conflict?: boolean } {
   const existing = getPaymentByReference(reference);
   if (existing) {
     return { payment: existing };
@@ -49,12 +49,13 @@ export function recordPayment(
 
   const db = getDb();
   let orderTransitionFailed = false;
+  let orderTransitionConflict = false;
   try {
     const tx = db.transaction(() => {
       db.prepare(
         `INSERT INTO payments
           (id, order_id, amount, outcome, paid_at, reference)
-         VALUES (?, ?, ?, ?, ?, ?)`
+          VALUES (?, ?, ?, ?, ?, ?)`
       ).run(id, orderId, amount, outcome, paidAt, reference);
 
       let targetStatus: "paid" | "cancelled" | null = null;
@@ -66,7 +67,12 @@ export function recordPayment(
 
       if (targetStatus) {
         const result: TransitionOrderResult = transitionOrderStatus(orderId, targetStatus);
-        if ("conflict" in result || "error" in result) {
+        if ("conflict" in result) {
+          orderTransitionFailed = true;
+          orderTransitionConflict = true;
+          throw new Error(result.error);
+        }
+        if ("error" in result) {
           orderTransitionFailed = true;
           throw new Error(result.error);
         }
@@ -75,7 +81,7 @@ export function recordPayment(
     tx();
   } catch (error) {
     if (orderTransitionFailed) {
-      return { error: "The payment could not be recorded." };
+      return { error: "The payment could not be recorded.", conflict: orderTransitionConflict };
     }
     const doubleCheck = getPaymentByReference(reference);
     if (doubleCheck && isUniqueConstraintError(error)) {

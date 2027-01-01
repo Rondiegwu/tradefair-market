@@ -94,14 +94,23 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   // Reject orders in terminal states that cannot transition to paid
-  const terminalStatuses = new Set<string>(["cancelled", "refunded", "fulfilled"]);
+  const terminalStatuses = new Set<string>(["paid", "cancelled", "refunded", "fulfilled"]);
   if (terminalStatuses.has(order.status)) {
     console.warn("Order in terminal state, rejecting payment", {
       orderId,
       reference,
       orderStatus: order.status,
     });
-    return new Response("Order cannot be paid in current state", { status: 409 });
+    return new Response(
+      JSON.stringify({
+        error: "ORDER_STATE_CONFLICT",
+        code: 409,
+        orderId,
+        currentStatus: order.status,
+        attemptedStatus: "paid",
+      }),
+      { status: 409, headers: { "Content-Type": "application/json" } }
+    );
   }
 
   // Verify currency and amount
@@ -118,6 +127,23 @@ export async function POST(request: Request): Promise<Response> {
 
   // Settle the payment
   const result = recordPayment(orderId, order.total, "paid", reference);
+  if (result.conflict) {
+    console.warn("Order state conflict during payment recording", {
+      orderId,
+      reference,
+      error: result.error,
+    });
+    return new Response(
+      JSON.stringify({
+        error: "ORDER_STATE_CONFLICT",
+        code: 409,
+        orderId,
+        currentStatus: order.status,
+        attemptedStatus: "paid",
+      }),
+      { status: 409, headers: { "Content-Type": "application/json" } }
+    );
+  }
   if (!result.payment) {
     console.error("Failed to record payment", { error: result.error, orderId, reference });
     return new Response("Failed to record payment", { status: 500 });
