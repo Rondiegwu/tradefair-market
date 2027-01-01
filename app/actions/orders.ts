@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { getListingById } from "@/lib/dal/listings";
 import { getProductById } from "@/lib/dal/products";
 import {
-  createOrder,
   createOrderWithIdempotency,
   updateOrderPaystackInfo,
   getOrder,
@@ -150,6 +149,26 @@ export async function startCheckoutAction(
     }
   } else if (unitPrice === null) {
     return { error: "Retail price is not available for this listing." };
+  }
+
+  // Check if listing has a corresponding product with stock/MOQ constraints
+  const product = getProductById(listingId);
+  if (product) {
+    // Validate MOQ
+    if (quantity < product.moq) {
+      return { error: `Quantity must be at least the MOQ of ${product.moq}.` };
+    }
+    // Validate stock
+    if (quantity > product.stockQty) {
+      return { error: `Quantity exceeds available stock of ${product.stockQty}.` };
+    }
+    // Reserve stock atomically (only for active products)
+    if (product.status === "active") {
+      const reserveResult = validateAndReserveStock(listingId, quantity);
+      if (!reserveResult.success) {
+        return { error: reserveResult.error };
+      }
+    }
   }
 
   // Convert USD prices to NGN kobo (server-side authoritative)

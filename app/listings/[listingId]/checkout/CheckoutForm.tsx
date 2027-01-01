@@ -71,7 +71,7 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
       return;
     }
 
-    const result = await startCheckoutAction(listing.id, quantity, `checkout_${listing.id}_${generateIdempotencyKey()}`, email);
+    const result = await startCheckoutAction(listing.id, quantity, `checkout_${listing.id}_${idempotencyKey}`, email);
     if (result.error) {
       setActionError(result.error);
       setIsLoading(false);

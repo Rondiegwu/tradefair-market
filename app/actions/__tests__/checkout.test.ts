@@ -7,7 +7,6 @@ import {
   usdToNgbKobo,
   USD_TO_NGN_RATE,
 } from "@/lib/validation";
-import type { ProductInput, ProductStatus } from "@/lib/types";
 import { getDb } from "@/lib/db/client";
 
 // Hoisted mocks to ensure they're available at module load time
@@ -37,9 +36,6 @@ vi.mock("@/lib/db/client", () => ({
 // Mock fetch for Paystack API calls
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
-
-import * as ordersActions from "@/app/actions/orders";
-import * as productsActions from "@/lib/dal/products";
 
 describe("USD to NGN kobo conversion", () => {
   it("converts USD to NGN kobo correctly", () => {

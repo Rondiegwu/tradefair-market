@@ -58,7 +58,7 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
     setActionError(null);
     setIsLoading(true);
 
-    const idempotencyKey = `checkout_${listing.id}_${generateIdempotencyKey()}`;
+    const idempotencyKey = `checkout_${listing.id}_${getOrCreateIdempotencyKey()}`;
     const buyerEmail = getBuyerEmail();
 
     if (!buyerEmail) {

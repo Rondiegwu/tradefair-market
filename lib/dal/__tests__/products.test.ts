@@ -181,46 +181,6 @@ describe("Product status parsing", () => {
 describe("Products DAL with in-memory SQLite", () => {
   let testDb: Database.Database;
 
-  function createTestDb(): Database.Database {
-    const db = new Database(":memory:");
-    db.pragma("journal_mode = WAL");
-    db.pragma("foreign_keys = ON");
-    db.exec(SCHEMA_SQL);
-    return db;
-  }
-
-  function seedSeller(db: Database.Database, id = "seller-test", email = "seller@test.com"): void {
-    db.prepare(
-      `INSERT INTO sellers (id, display_name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`
-    ).run(id, "Test Seller", email, "hash", new Date().toISOString());
-  }
-
-  function makeProductInput(overrides: Partial<ProductInput> = {}): ProductInput {
-    return {
-      title: "Test Product",
-      slug: "test-product",
-      sku: "TEST-SKU-001",
-      category: "Electronics",
-      unitPriceKobo: 100000,
-      currency: "NGN",
-      moq: 5,
-      packSizeLabel: "Pack of 5",
-      stockQty: 100,
-      status: "draft",
-      ...overrides,
-    };
-  }
-
-  async function switchSeller(sellerId: string) {
-    mockGetSessionSellerId.mockResolvedValue(sellerId);
-    mockGetSessionVendorId.mockResolvedValue(sellerId);
-    mockGetSession.mockResolvedValue({
-      vendorId: sellerId,
-      adminId: undefined,
-      sellerId: sellerId,
-    });
-  }
-
 
   beforeEach(async () => {
     vi.resetModules();

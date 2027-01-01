@@ -1,10 +1,8 @@
 import { getSessionSellerId } from "@/lib/auth/session";
-import { getDb } from "@/lib/db/client";
 import {
   getOwnedProduct,
   updateProduct,
   deleteProduct,
-  assertProductOwner,
 } from "@/lib/dal/products";
 import { validateProductInput } from "@/lib/validation";
 import type { ProductInput } from "@/lib/types";

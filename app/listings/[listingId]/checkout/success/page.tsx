@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getOrder, getOrderByPaystackReference } from "@/lib/dal/orders";
 import { getListingById } from "@/lib/dal/listings";
 import { getPaymentByReference } from "@/lib/dal/payments";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 
 interface PageProps {

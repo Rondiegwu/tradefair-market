@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/client";
-import { getSellerById, getSellerByIdFull } from "@/lib/dal/sellers";
+import { getSellerByIdFull } from "@/lib/dal/sellers";
 import { getSessionSellerId } from "@/lib/auth/session";
 import {
   validateProductInput,
@@ -10,12 +10,10 @@ import {
   buildStockDeductionSQL,
 } from "@/lib/validation";
 import type {
-  Product,
   ProductInput,
   ProductRecord,
   ProductStatus,
   ProductWithSeller,
-  Seller,
 } from "@/lib/types";
 
 import Database from "better-sqlite3";
@@ -128,8 +126,7 @@ export function listProductsByStatus(
 export function assertProductOwner(
   db: Database.Database,
   productId: string,
-  sellerId: string,
-  allowAdminOverride = false
+  sellerId: string
 ): { product: ProductRecord } | { error: string; status: number } {
   const row = db
     .prepare(`SELECT ${PRODUCT_COLUMNS} FROM products WHERE id = ?`)
