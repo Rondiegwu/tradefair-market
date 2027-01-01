@@ -4,6 +4,7 @@ import { getAdminById } from "@/lib/dal/admins";
 import { getSellerByIdFull } from "@/lib/dal/sellers";
 import { signOutAction } from "@/app/actions/auth";
 import { ActiveSellerBadge } from "./active-seller-badge";
+import { AdminHeaderLinks } from "./admin-header-links";
 
 export async function SiteHeader() {
   const vendorId = await getSessionVendorId();
@@ -44,13 +45,7 @@ export async function SiteHeader() {
             </>
           ) : admin ? (
             <>
-              <span>{admin.displayName}</span>
-              <Link href="/admin/shops" className="underline">
-                Shop verification
-              </Link>
-              <Link href="/admin/categories" className="underline">
-                Catalog departments
-              </Link>
+              <AdminHeaderLinks displayName={admin.displayName} />
               <form action={signOutAction}>
                 <button type="submit" className="underline">
                   Sign out
