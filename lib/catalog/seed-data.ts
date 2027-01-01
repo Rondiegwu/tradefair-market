@@ -47,6 +47,12 @@ export const PHASE_ONE_CATEGORIES: CategorySeed[] = [
     parentId: "cat-cosmetics",
     specificationDefinitions: [required("scentFamily", "Scent family")],
   },
+  {
+    id: "cat-hair-care",
+    name: "Hair Care",
+    parentId: "cat-cosmetics",
+    specificationDefinitions: [],
+  },
 ];
 
 export const PHASE_TWO_CATEGORIES: CategorySeed[] = [
