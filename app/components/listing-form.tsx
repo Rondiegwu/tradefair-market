@@ -76,16 +76,17 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="price" className="text-sm font-medium">
-          Retail Price (USD)
+          Retail Price (₦)
         </label>
         <input
           id="price"
           name="price"
           type="number"
-          min="0.01"
-          step="0.01"
+          min="1"
+          step="1"
           defaultValue={listing?.price ?? ""}
           className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+          placeholder="e.g., 5000"
         />
         {state.fieldErrors?.price ? (
           <p className="text-sm text-red-700">{state.fieldErrors.price}</p>
@@ -93,16 +94,17 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="wholesalePrice" className="text-sm font-medium">
-          Wholesale Price (USD)
+          Wholesale Price (₦)
         </label>
         <input
           id="wholesalePrice"
           name="wholesalePrice"
           type="number"
-          min="0.01"
-          step="0.01"
+          min="1"
+          step="1"
           defaultValue={listing?.wholesalePrice ?? ""}
           className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+          placeholder="e.g., 4500"
         />
         {state.fieldErrors?.wholesalePrice ? (
           <p className="text-sm text-red-700">{state.fieldErrors.wholesalePrice}</p>
@@ -213,11 +215,23 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
           className="text-sm"
         />
         {listing?.photos.length ? (
-          <p className="text-sm text-zinc-600">
-            {listing.photos.length} photo{listing.photos.length === 1 ? "" : "s"}{" "}
-            already saved.
-          </p>
-        ) : null}
+            <div className="space-y-2 pt-1">
+              <p className="text-sm text-zinc-600">
+                {listing.photos.length} photo{listing.photos.length === 1 ? "" : "s"}{" "}
+                already saved.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {listing.photos.map((photo) => (
+                  <img
+                    key={photo.id}
+                    src={`/listing-photos/${photo.id}`}
+                    alt={photo.altText || "Saved listing photo"}
+                    className="h-20 w-20 rounded-md border border-zinc-200 object-cover"
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
         {state.fieldErrors?.photo ? (
           <p className="text-sm text-red-700">{state.fieldErrors.photo}</p>
         ) : null}

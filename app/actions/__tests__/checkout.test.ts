@@ -3,10 +3,7 @@ import Database from "better-sqlite3";
 import { SCHEMA_SQL } from "@/lib/db/schema";
 import * as ordersDal from "@/lib/dal/orders";
 import * as productsDal from "@/lib/dal/products";
-import {
-  usdToNgbKobo,
-  USD_TO_NGN_RATE,
-} from "@/lib/validation";
+import { nairaToKobo } from "@/lib/format/currency";
 import { getDb } from "@/lib/db/client";
 
 // Hoisted mocks to ensure they're available at module load time
@@ -37,16 +34,12 @@ vi.mock("@/lib/db/client", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
-describe("USD to NGN kobo conversion", () => {
-  it("converts USD to NGN kobo correctly", () => {
-    expect(usdToNgbKobo(1)).toBe(155000); // 1 USD = 1550 NGN = 155000 kobo
-    expect(usdToNgbKobo(10)).toBe(1550000);
-    expect(usdToNgbKobo(0.5)).toBe(77500);
-    expect(usdToNgbKobo(0)).toBe(0);
-  });
-
-  it("uses correct exchange rate", () => {
-    expect(USD_TO_NGN_RATE).toBe(1550);
+describe("Naira to kobo conversion", () => {
+  it("converts Naira to kobo correctly", () => {
+    expect(nairaToKobo(1)).toBe(100); // 1 NGN = 100 kobo
+    expect(nairaToKobo(10)).toBe(1000);
+    expect(nairaToKobo(5000)).toBe(500000);
+    expect(nairaToKobo(0)).toBe(0);
   });
 });
 
@@ -70,7 +63,7 @@ describe("Order creation with idempotency", () => {
   function seedListing(db: Database.Database, id = "listing-1", sellerId = "seller-1", price = 100, wholesalePrice = 80, wholesaleMinQuantity = 10): void {
     db.prepare(
       `INSERT INTO listings (id, owner_id, title, price, wholesale_price, wholesale_min_quantity, currency, availability, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, sellerId, "Test Product", price, wholesalePrice, wholesaleMinQuantity, "USD", "available", "published", new Date().toISOString(), new Date().toISOString());
+    ).run(id, sellerId, "Test Product", price, wholesalePrice, wholesaleMinQuantity, "NGN", "available", "published", new Date().toISOString(), new Date().toISOString());
   }
 
   beforeEach(async () => {

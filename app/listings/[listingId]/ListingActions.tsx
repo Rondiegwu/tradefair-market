@@ -4,6 +4,7 @@ import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { startCheckoutAction } from "@/app/actions/orders";
 import type { ListingWithDetails } from "@/lib/types";
+import { formatNgn } from "@/lib/format/currency";
 
 function generateIdempotencyKey(): string {
   const timestamp = Date.now();
@@ -89,7 +90,7 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
 
   const buildWhatsAppMessage = () => {
     const tierLabel = priceTier === "retail" ? "Retail" : "Wholesale";
-    return `Hello, I'd like to order ${quantity} unit(s) of "${listing.title}" at the ${tierLabel} price of $${unitPrice?.toFixed(2)} each. Total: $${total.toFixed(2)}.`;
+    return `Hello, I'd like to order ${quantity} unit(s) of "${listing.title}" at the ${tierLabel} price of ${formatNgn(unitPrice ?? 0)} each. Total: ${formatNgn(total)}.`;
   };
 
   const whatsappUrl = hasWhatsApp
@@ -140,9 +141,9 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
           <dt className="text-zinc-600">Price tier</dt>
           <dd className="font-semibold capitalize">{priceTier}</dd>
           <dt className="text-zinc-600">Unit price</dt>
-          <dd className="font-semibold">{unitPrice !== null ? `$${unitPrice.toFixed(2)} USD` : "—"}</dd>
+          <dd className="font-semibold">{unitPrice !== null ? formatNgn(unitPrice) : "—"}</dd>
           <dt className="text-zinc-600">Total</dt>
-          <dd className="font-semibold text-zinc-900 text-lg">{total > 0 ? `$${total.toFixed(2)} USD` : "—"}</dd>
+          <dd className="font-semibold text-zinc-900 text-lg">{total > 0 ? formatNgn(total) : "—"}</dd>
         </dl>
       </div>
 
@@ -155,7 +156,7 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
             disabled={isLoading}
             className="w-full rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60"
           >
-            {isLoading ? "Starting checkout..." : `Pay $${total.toFixed(2)} with Paystack`}
+            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total)} with Paystack`}
           </button>
           {actionError && (
             <p role="alert" className="mt-2 text-sm text-red-700 text-center">{actionError}</p>

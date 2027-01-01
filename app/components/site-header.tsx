@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { getSessionAdminId, getSessionVendorId } from "@/lib/auth/session";
 import { getAdminById } from "@/lib/dal/admins";
-import { getSellerById } from "@/lib/dal/sellers";
+import { getSellerByIdFull } from "@/lib/dal/sellers";
 import { signOutAction } from "@/app/actions/auth";
+import { ActiveSellerBadge } from "./active-seller-badge";
 
 export async function SiteHeader() {
   const vendorId = await getSessionVendorId();
   const adminId = await getSessionAdminId();
-  const seller = vendorId ? getSellerById(vendorId) : null;
+  const seller = vendorId ? getSellerByIdFull(vendorId) : null;
   const admin = adminId ? getAdminById(adminId) : null;
 
   return (
@@ -25,7 +26,7 @@ export async function SiteHeader() {
           </Link>
           {seller ? (
             <>
-              <span>{seller.displayName}</span>
+              <ActiveSellerBadge label={seller.storeName ?? seller.displayName} />
               <Link href="/seller/listings" className="underline">
                 My listings
               </Link>

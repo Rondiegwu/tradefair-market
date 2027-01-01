@@ -31,7 +31,7 @@ vi.mock("@/lib/db/client", () => ({
 import * as productsDal from "@/lib/dal/products";
 import * as ordersDal from "@/lib/dal/orders";
 import { releaseStock, validateAndReserveStock } from "@/lib/dal/products";
-import { usdToNgbKobo, USD_TO_NGN_RATE } from "@/lib/validation";
+import { nairaToKobo } from "@/lib/format/currency";
 
 function createTestDb(): Database.Database {
   const db = new Database(":memory:");
@@ -71,11 +71,12 @@ function makeProductInput(overrides: Partial<ProductInput> = {}): ProductInput {
   };
 }
 
-describe("USD to NGN kobo conversion", () => {
-  it("converts USD to NGN kobo and exposes rate", () => {
-    expect(USD_TO_NGN_RATE).toBe(1550);
-    expect(usdToNgbKobo(1)).toBe(155000);
-    expect(usdToNgbKobo(0)).toBe(0);
+describe("Naira to kobo conversion", () => {
+  it("converts Naira to kobo correctly", () => {
+    expect(nairaToKobo(1)).toBe(100); // 1 NGN = 100 kobo
+    expect(nairaToKobo(10)).toBe(1000);
+    expect(nairaToKobo(5000)).toBe(500000);
+    expect(nairaToKobo(0)).toBe(0);
   });
 });
 

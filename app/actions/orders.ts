@@ -11,7 +11,7 @@ import {
 import { validateAndReserveStock } from "@/lib/dal/products";
 import { recordPayment, getPaymentByReference } from "@/lib/dal/payments";
 import { ngnToKobo, verifyPaystackTransaction } from "@/lib/payments/paystack-verify";
-import { usdToNgbKobo } from "@/lib/validation";
+import { nairaToKobo } from "@/lib/format/currency";
 import type { PaymentOutcome, PriceTier } from "@/lib/types";
 
 function determinePriceTier(
@@ -171,8 +171,8 @@ export async function startCheckoutAction(
     }
   }
 
-  // Convert USD prices to NGN kobo (server-side authoritative)
-  const unitPriceKobo = usdToNgbKobo(unitPrice);
+  // Convert Naira prices to kobo (server-side authoritative)
+  const unitPriceKobo = nairaToKobo(unitPrice);
   const totalKobo = unitPriceKobo * quantity;
 
   // Build callback URL from server-configured APP_URL
@@ -187,7 +187,7 @@ export async function startCheckoutAction(
     quantity,
     priceTier,
     unitPrice,
-    unitPrice * quantity, // Keep total in USD for order record (legacy compatibility)
+    unitPrice * quantity, // Keep total in NGN for order record
     "NGN", // Currency for Paystack
     `checkout_${listingId}_${idempotencyKey}`, // Internal idempotency key
   );

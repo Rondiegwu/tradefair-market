@@ -18,6 +18,7 @@ import {
   parsePrice,
   trimToNull,
 } from "@/lib/validation";
+import { nairaToKobo } from "@/lib/format/currency";
 import type { ActionState } from "@/lib/types";
 
 function readSpecifications(formData: FormData): Record<string, string> {

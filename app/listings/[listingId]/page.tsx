@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getVisibleListing } from "@/lib/dal/listings";
 import { ListingActions } from "./ListingActions";
+import { formatNgn } from "@/lib/format/currency";
 
 async function ListingContent({
   params,
@@ -35,7 +36,7 @@ async function ListingContent({
             <dt className="text-sm font-medium text-zinc-600">Retail price</dt>
             <dd className="text-xl font-semibold">
               {listing.price !== null
-                ? `$${listing.price.toFixed(2)} USD`
+                ? formatNgn(listing.price)
                 : "Price not set"}
             </dd>
           </div>
@@ -47,7 +48,7 @@ async function ListingContent({
                   Wholesale price
                 </dt>
                 <dd className="text-xl font-semibold">
-                  ${listing.wholesalePrice.toFixed(2)} USD
+                  {formatNgn(listing.wholesalePrice)}
                 </dd>
               </div>
               <div>

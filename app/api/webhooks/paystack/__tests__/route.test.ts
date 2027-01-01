@@ -30,7 +30,7 @@ function seedTestData(db: Database.Database) {
     "seller-test",
     "Test Product",
     1000,
-    "USD",
+    "NGN",
     "published",
     "available",
     new Date().toISOString(),

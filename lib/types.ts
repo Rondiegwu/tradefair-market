@@ -88,7 +88,7 @@ export type ListingRecord = {
   price: number | null;
   wholesalePrice: number | null;
   wholesaleMinQuantity: number | null;
-  currency: "USD";
+  currency: "NGN";
   availability: Availability | null;
   status: ListingStatus;
   categoryId: string | null;

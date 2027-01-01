@@ -1,6 +1,6 @@
 import type { Availability, MarketZone, VerificationStatus, ProductStatus, ProductInput } from "@/lib/types";
 
-export const MARKETPLACE_CURRENCY = "USD" as const;
+export const MARKETPLACE_CURRENCY = "NGN" as const;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_PHOTO_TYPES = [
   "image/jpeg",
@@ -9,12 +9,10 @@ export const ALLOWED_PHOTO_TYPES = [
 ] as const;
 export const MARKET_ZONES = ["Trade Fair", "Balogun"] as const;
 
-// USD to NGN exchange rate (approximate, should be configurable in production)
-export const USD_TO_NGN_RATE = 1550;
-
-// Convert USD amount to NGN kobo (integer)
-export function usdToNgbKobo(usdAmount: number): number {
-  return Math.round(usdAmount * USD_TO_NGN_RATE * 100);
+// Convert Naira (major units) to kobo (minor units) for Paystack.
+// 1 Naira = 100 kobo.
+export function nairaToKobo(naira: number): number {
+  return Math.round(naira * 100);
 }
 
 export function trimToNull(value: FormDataEntryValue | null): string | null {

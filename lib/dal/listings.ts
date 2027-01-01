@@ -28,7 +28,7 @@ type ListingRow = {
   price: number | null;
   wholesale_price: number | null;
   wholesale_min_quantity: number | null;
-  currency: "USD";
+  currency: "NGN";
   availability: Availability | null;
   status: ListingStatus;
   category_id: string | null;

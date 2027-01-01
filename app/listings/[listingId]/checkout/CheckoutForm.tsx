@@ -5,10 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { startCheckoutAction } from "@/app/actions/orders";
 import type { ListingWithDetails } from "@/lib/types";
-
-function formatNGN(amount: number): string {
-  return `₦${amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { formatNgn } from "@/lib/format/currency";
 
 // Generate a client-side idempotency key (stored in sessionStorage for this session)
 function generateIdempotencyKey(): string {
@@ -112,7 +109,7 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
           <div>
             <dt className="text-sm font-medium text-zinc-600">Unit price</dt>
             <dd className="text-lg font-semibold">
-              {unitPrice !== null ? formatNGN(unitPrice) : "—"}
+              {unitPrice !== null ? formatNgn(unitPrice) : "—"}
             </dd>
           </div>
           <div>
@@ -122,7 +119,7 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
           <div>
             <dt className="text-sm font-medium text-zinc-600">Total</dt>
             <dd className="text-xl font-semibold text-zinc-900">
-              {total > 0 ? formatNGN(total) : "—"}
+              {total > 0 ? formatNgn(total) : "—"}
             </dd>
           </div>
         </dl>
@@ -177,7 +174,7 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
             disabled={isLoading || total === 0}
             className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60"
           >
-            {isLoading ? "Starting checkout..." : `Pay ${formatNGN(total)} with Paystack`}
+            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total)} with Paystack`}
           </button>
         </form>
       </section>
