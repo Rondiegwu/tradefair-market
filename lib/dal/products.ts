@@ -376,3 +376,55 @@ export function validateAndReserveStock(
   const updatedRow = db.prepare(`SELECT ${PRODUCT_COLUMNS} FROM products WHERE id = ?`).get(productId) as ProductRow | undefined;
   return { success: true, product: updatedRow ? toProduct(updatedRow) : product };
 }
+
+// Idempotent stock release for cancelled/abandoned orders
+export function releaseStock(
+  productId: string,
+  quantity: number,
+  options?: { orderId?: string; db?: Database.Database }
+): { success: boolean; error?: string } {
+  // Validate inputs
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    return { success: false, error: "Invalid quantity." };
+  }
+
+  const db = options?.db ?? getDb();
+
+  // Check if product exists
+  const productRow = db.prepare(`SELECT id FROM products WHERE id = ?`).get(productId);
+  if (!productRow) {
+    return { success: false, error: "Product not found." };
+  }
+
+  // If orderId provided, check idempotency via stock_movements ledger
+  if (options?.orderId) {
+    const existingRelease = db
+      .prepare(`SELECT 1 FROM stock_movements WHERE order_id = ? AND movement_type = 'release'`)
+      .get(options.orderId);
+    if (existingRelease) {
+      // Already released - idempotent success
+      return { success: true };
+    }
+  }
+
+  // Increment stock_qty regardless of product status (active or archived)
+  const info = db.prepare(
+    `UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?`
+  ).run(quantity, productId);
+
+  if (info.changes !== 1) {
+    return { success: false, error: "Product not found." };
+  }
+
+  // Record the release in stock_movements ledger for idempotency
+  if (options?.orderId) {
+    const now = new Date().toISOString();
+    const movementId = randomUUID();
+    db.prepare(
+      `INSERT INTO stock_movements (id, order_id, product_id, movement_type, quantity, created_at)
+       VALUES (?, ?, ?, 'release', ?, ?)`
+    ).run(movementId, options.orderId, productId, quantity, now);
+  }
+
+  return { success: true };
+}

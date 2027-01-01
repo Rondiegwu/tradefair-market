@@ -198,6 +198,9 @@ function ensureOrderColumns(database: Database.Database): void {
   if (!orderNames.has("access_code")) {
     database.exec("ALTER TABLE orders ADD COLUMN access_code TEXT");
   }
+  if (!orderNames.has("stock_released_at")) {
+    database.exec("ALTER TABLE orders ADD COLUMN stock_released_at TEXT");
+  }
 
   // Create unique indexes (will be no-op if already exist)
   database.exec(
@@ -205,5 +208,22 @@ function ensureOrderColumns(database: Database.Database): void {
   );
   database.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_paystack_reference ON orders(paystack_reference) WHERE paystack_reference IS NOT NULL"
+  );
+
+  // Create stock_movements table if it doesn't exist
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS stock_movements (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      movement_type TEXT NOT NULL CHECK (movement_type IN ('reserve', 'release')),
+      quantity INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (order_id) REFERENCES orders(id),
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    )
+  `);
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_movements_order_type ON stock_movements(order_id, movement_type) WHERE movement_type = 'release'"
   );
 }

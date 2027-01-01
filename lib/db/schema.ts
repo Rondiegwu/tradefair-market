@@ -112,12 +112,27 @@ CREATE TABLE IF NOT EXISTS orders (
   paystack_reference TEXT,
   authorization_url TEXT,
   access_code TEXT,
+  stock_released_at TEXT,
   FOREIGN KEY (listing_id) REFERENCES listings(id),
   FOREIGN KEY (seller_id) REFERENCES sellers(id)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_paystack_reference ON orders(paystack_reference) WHERE paystack_reference IS NOT NULL;
+
+-- Stock movements ledger for idempotent stock release tracking
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  movement_type TEXT NOT NULL CHECK (movement_type IN ('reserve', 'release')),
+  quantity INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_movements_order_type ON stock_movements(order_id, movement_type) WHERE movement_type = 'release';
 
 CREATE TABLE IF NOT EXISTS payments (
   id TEXT PRIMARY KEY,
