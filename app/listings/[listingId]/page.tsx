@@ -61,6 +61,27 @@ async function ListingContent({
               </div>
             </>
           ) : null}
+          {listing.cartonPrice !== null &&
+          listing.cartonQuantity !== null ? (
+            <>
+              <div>
+                <dt className="text-sm font-medium text-zinc-600">
+                  Carton price
+                </dt>
+                <dd className="text-xl font-semibold">
+                  {formatNgn(listing.cartonPrice)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-zinc-600">
+                  Units per carton
+                </dt>
+                <dd className="text-lg">
+                  {listing.cartonQuantity} units
+                </dd>
+              </div>
+            </>
+          ) : null}
         </dl>
         {listing.wholesalePrice !== null &&
         listing.wholesaleMinQuantity !== null ? (
@@ -74,6 +95,14 @@ async function ListingContent({
             quantity.
           </p>
         )}
+        {listing.cartonPrice !== null &&
+        listing.cartonQuantity !== null ? (
+          <p className="text-sm text-zinc-600">
+            Carton price applies for multiples of {listing.cartonQuantity} units
+            (e.g., {listing.cartonQuantity}, {listing.cartonQuantity * 2}, {listing.cartonQuantity * 3}...).
+            Unit price in carton: {formatNgn(listing.cartonPrice / listing.cartonQuantity)}.
+          </p>
+        ) : null}
       </section>
       <p>
         {listing.availability === "unavailable"

@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { startCheckoutAction } from "@/app/actions/orders";
 import type { ListingWithDetails } from "@/lib/types";
 import { formatNgn } from "@/lib/format/currency";
+import {
+  determinePriceTier,
+  calculateUnitPrice,
+  calculateTotalPrice,
+} from "@/lib/utils/pricing";
 
 function generateIdempotencyKey(): string {
   const timestamp = Date.now();
@@ -37,22 +42,36 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
   const [isLoading, setIsLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const hasWhatsApp = listing.shop?.whatsappNumber;
+
+  const priceTier = determinePriceTier(
+    quantity,
+    listing.wholesaleMinQuantity,
+    listing.cartonQuantity,
+  );
+  const unitPrice = calculateUnitPrice(
+    priceTier,
+    listing.price,
+    listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
+  const total = calculateTotalPrice(
+    priceTier,
+    quantity,
+    listing.price,
+    listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
+
   const canCheckout =
     listing.status === "published" &&
     listing.availability === "available" &&
     listing.price !== null &&
     listing.price > 0 &&
-    listing.wholesalePrice !== null &&
-    listing.wholesalePrice > 0 &&
-    listing.wholesaleMinQuantity !== null;
-
-  const hasWhatsApp = listing.shop?.whatsappNumber;
-
-  const priceTier = listing.wholesaleMinQuantity !== null && quantity >= listing.wholesaleMinQuantity
-    ? "wholesale" as const
-    : "retail" as const;
-  const unitPrice = priceTier === "retail" ? listing.price : listing.wholesalePrice;
-  const total = unitPrice !== null ? unitPrice * quantity : 0;
+    (priceTier !== "wholesale" || (listing.wholesalePrice !== null && listing.wholesalePrice > 0 && listing.wholesaleMinQuantity !== null)) &&
+    (priceTier !== "carton" || (listing.cartonPrice !== null && listing.cartonPrice > 0 && listing.cartonQuantity !== null));
 
   const handleCheckout = async (e: FormEvent) => {
     e.preventDefault();
@@ -89,8 +108,8 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
   };
 
   const buildWhatsAppMessage = () => {
-    const tierLabel = priceTier === "retail" ? "Retail" : "Wholesale";
-    return `Hello, I'd like to order ${quantity} unit(s) of "${listing.title}" at the ${tierLabel} price of ${formatNgn(unitPrice ?? 0)} each. Total: ${formatNgn(total)}.`;
+    const tierLabel = priceTier === "retail" ? "Retail" : priceTier === "wholesale" ? "Wholesale" : "Carton";
+    return `Hello, I'd like to order ${quantity} unit(s) of "${listing.title}" at the ${tierLabel} price of ${formatNgn(unitPrice ?? 0)} each. Total: ${formatNgn(total ?? 0)}.`;
   };
 
   const whatsappUrl = hasWhatsApp
@@ -112,6 +131,10 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
           <p className="text-sm text-zinc-600">Wholesale price is not set.</p>
         ) : listing.wholesaleMinQuantity === null ? (
           <p className="text-sm text-zinc-600">Wholesale minimum quantity is not set.</p>
+        ) : listing.cartonPrice === null || listing.cartonPrice <= 0 ? (
+          <p className="text-sm text-zinc-600">Carton price is not set.</p>
+        ) : listing.cartonQuantity === null ? (
+          <p className="text-sm text-zinc-600">Units per carton is not set.</p>
         ) : null}
       </div>
     );
@@ -143,7 +166,7 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
           <dt className="text-zinc-600">Unit price</dt>
           <dd className="font-semibold">{unitPrice !== null ? formatNgn(unitPrice) : "—"}</dd>
           <dt className="text-zinc-600">Total</dt>
-          <dd className="font-semibold text-zinc-900 text-lg">{total > 0 ? formatNgn(total) : "—"}</dd>
+          <dd className="font-semibold text-zinc-900 text-lg">{total !== null && total > 0 ? formatNgn(total) : "—"}</dd>
         </dl>
       </div>
 
@@ -156,7 +179,7 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
             disabled={isLoading}
             className="w-full rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60"
           >
-            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total)} with Paystack`}
+            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total ?? 0)} with Paystack`}
           </button>
           {actionError && (
             <p role="alert" className="mt-2 text-sm text-red-700 text-center">{actionError}</p>

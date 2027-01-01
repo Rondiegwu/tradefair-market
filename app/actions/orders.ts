@@ -13,27 +13,11 @@ import { recordPayment, getPaymentByReference } from "@/lib/dal/payments";
 import { ngnToKobo, verifyPaystackTransaction } from "@/lib/payments/paystack-verify";
 import { nairaToKobo } from "@/lib/format/currency";
 import type { PaymentOutcome, PriceTier } from "@/lib/types";
-
-function determinePriceTier(
-  quantity: number,
-  wholesaleMinQuantity: number | null,
-): PriceTier {
-  if (wholesaleMinQuantity !== null && quantity >= wholesaleMinQuantity) {
-    return "wholesale";
-  }
-  return "retail";
-}
-
-function calculateUnitPrice(
-  priceTier: PriceTier,
-  retailPrice: number | null,
-  wholesalePrice: number | null,
-): number | null {
-  if (priceTier === "retail") {
-    return retailPrice;
-  }
-  return wholesalePrice;
-}
+import {
+  determinePriceTier,
+  calculateUnitPrice,
+  calculateTotalPrice,
+} from "@/lib/utils/pricing";
 
 // Generate a unique Paystack reference
 function generatePaystackReference(): string {
@@ -129,14 +113,28 @@ export async function startCheckoutAction(
     return { error: "Retail price is not set for this listing." };
   }
 
-  const priceTier = determinePriceTier(quantity, listing.wholesaleMinQuantity);
+  const priceTier = determinePriceTier(
+    quantity,
+    listing.wholesaleMinQuantity,
+    listing.cartonQuantity,
+  );
   const unitPrice = calculateUnitPrice(
     priceTier,
     listing.price,
     listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
+  const totalPrice = calculateTotalPrice(
+    priceTier,
+    quantity,
+    listing.price,
+    listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
   );
 
-  // Only validate wholesale pricing when the tier is wholesale
+  // Validate pricing based on tier
   if (priceTier === "wholesale") {
     if (listing.wholesalePrice === null || listing.wholesalePrice <= 0) {
       return { error: "Wholesale price is not set for this listing." };
@@ -144,10 +142,24 @@ export async function startCheckoutAction(
     if (listing.wholesaleMinQuantity === null || listing.wholesaleMinQuantity < 2) {
       return { error: "Wholesale minimum quantity is not set for this listing." };
     }
-    if (unitPrice === null) {
+    if (unitPrice === null || totalPrice === null) {
       return { error: "Wholesale price is not available for this listing." };
     }
-  } else if (unitPrice === null) {
+  } else if (priceTier === "carton") {
+    if (listing.cartonPrice === null || listing.cartonPrice <= 0) {
+      return { error: "Carton price is not set for this listing." };
+    }
+    if (listing.cartonQuantity === null || listing.cartonQuantity < 2) {
+      return { error: "Units per carton is not set for this listing." };
+    }
+    if (unitPrice === null || totalPrice === null) {
+      return { error: "Carton price is not available for this listing." };
+    }
+    // Ensure quantity is a multiple of carton quantity
+    if (quantity % listing.cartonQuantity !== 0) {
+      return { error: `Quantity must be a multiple of ${listing.cartonQuantity} for carton pricing.` };
+    }
+  } else if (unitPrice === null || totalPrice === null) {
     return { error: "Retail price is not available for this listing." };
   }
 
@@ -173,7 +185,7 @@ export async function startCheckoutAction(
 
   // Convert Naira prices to kobo (server-side authoritative)
   const unitPriceKobo = nairaToKobo(unitPrice);
-  const totalKobo = unitPriceKobo * quantity;
+  const totalKobo = nairaToKobo(totalPrice);
 
   // Build callback URL from server-configured APP_URL
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
@@ -187,7 +199,7 @@ export async function startCheckoutAction(
     quantity,
     priceTier,
     unitPrice,
-    unitPrice * quantity, // Keep total in NGN for order record
+    totalPrice, // Keep total in NGN for order record
     "NGN", // Currency for Paystack
     `checkout_${listingId}_${idempotencyKey}`, // Internal idempotency key
   );
@@ -214,6 +226,7 @@ export async function startCheckoutAction(
       listingId,
       quantity,
       priceTier,
+      cartonQuantity: listing.cartonQuantity,
       idempotencyKey: `checkout_${listingId}_${idempotencyKey}`,
     }
   );

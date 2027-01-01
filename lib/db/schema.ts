@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS listings (
   price REAL,
   wholesale_price REAL,
   wholesale_min_quantity INTEGER,
+  carton_price REAL,
+  carton_quantity INTEGER,
   currency TEXT NOT NULL DEFAULT 'NGN',
   availability TEXT,
   status TEXT NOT NULL,

@@ -4,6 +4,7 @@ import { getOrder, getOrderByPaystackReference } from "@/lib/dal/orders";
 import { getListingById } from "@/lib/dal/listings";
 import { getPaymentByReference } from "@/lib/dal/payments";
 import Link from "next/link";
+import { formatNgn } from "@/lib/format/currency";
 
 interface PageProps {
   params: Promise<{ listingId: string }>;
@@ -101,7 +102,7 @@ async function CheckoutSuccessContent({
               <dt className="font-medium text-zinc-600">Amount</dt>
               <dd className="font-medium text-zinc-900">
                 {order.currency === "NGN"
-                  ? `₦${(order.total / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`
+                  ? formatNgn(order.total)
                   : `$${order.total.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
               </dd>
             </div>

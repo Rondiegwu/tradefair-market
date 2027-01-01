@@ -58,6 +58,12 @@ function ensureListingCatalogColumns(database: Database.Database): void {
       "ALTER TABLE listings ADD COLUMN wholesale_min_quantity INTEGER",
     );
   }
+  if (!listingNames.has("carton_price")) {
+    database.exec("ALTER TABLE listings ADD COLUMN carton_price REAL");
+  }
+  if (!listingNames.has("carton_quantity")) {
+    database.exec("ALTER TABLE listings ADD COLUMN carton_quantity INTEGER");
+  }
 
   const shopColumns = database
     .prepare("PRAGMA table_info(shop_profiles)")

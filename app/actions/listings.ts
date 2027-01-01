@@ -19,6 +19,7 @@ import {
   trimToNull,
 } from "@/lib/validation";
 import { nairaToKobo } from "@/lib/format/currency";
+import { validateCartonPricing } from "@/lib/dal/listings";
 import type { ActionState } from "@/lib/types";
 
 function readSpecifications(formData: FormData): Record<string, string> {
@@ -41,9 +42,13 @@ function readListingInput(
   const priceRaw = trimToNull(formData.get("price"));
   const wholesalePriceRaw = trimToNull(formData.get("wholesalePrice"));
   const wholesaleMinRaw = trimToNull(formData.get("wholesaleMinQuantity"));
+  const cartonPriceRaw = trimToNull(formData.get("cartonPrice"));
+  const cartonQuantityRaw = trimToNull(formData.get("cartonQuantity"));
   const price = parsePrice(formData.get("price"));
   const wholesalePrice = parsePrice(formData.get("wholesalePrice"));
   const wholesaleMinQuantity = parseInteger(formData.get("wholesaleMinQuantity"));
+  const cartonPrice = parsePrice(formData.get("cartonPrice"));
+  const cartonQuantity = parseInteger(formData.get("cartonQuantity"));
 
   if (priceRaw !== null && price === null) {
     return { error: "Retail price must be a number greater than zero." };
@@ -54,6 +59,14 @@ function readListingInput(
   if (wholesaleMinRaw !== null && wholesaleMinQuantity === null) {
     return {
       error: "Wholesale minimum quantity must be a whole number of at least 2.",
+    };
+  }
+  if (cartonPriceRaw !== null && cartonPrice === null) {
+    return { error: "Carton price must be a number greater than zero." };
+  }
+  if (cartonQuantityRaw !== null && cartonQuantity === null) {
+    return {
+      error: "Units per carton must be a whole number of at least 2.",
     };
   }
 
@@ -73,6 +86,8 @@ function readListingInput(
       price,
       wholesalePrice,
       wholesaleMinQuantity,
+      cartonPrice,
+      cartonQuantity,
       availability: parseAvailability(formData.get("availability")),
       categoryId: trimToNull(formData.get("categoryId")),
       specifications: readSpecifications(formData),
@@ -145,6 +160,14 @@ export async function saveListingAction(
       );
       if (publishedPricingError) {
         return { error: publishedPricingError };
+      }
+      const publishedCartonError = validateCartonPricing(
+        input.price,
+        input.cartonPrice,
+        input.cartonQuantity,
+      );
+      if (publishedCartonError) {
+        return { error: publishedCartonError };
       }
     }
   }

@@ -17,6 +17,7 @@ import type {
   ListingRecord,
   ListingStatus,
   ListingWithDetails,
+  PriceTier,
   SpecificationDefinition,
 } from "@/lib/types";
 
@@ -28,6 +29,8 @@ type ListingRow = {
   price: number | null;
   wholesale_price: number | null;
   wholesale_min_quantity: number | null;
+  carton_price: number | null;
+  carton_quantity: number | null;
   currency: "NGN";
   availability: Availability | null;
   status: ListingStatus;
@@ -43,6 +46,8 @@ export type ListingInput = {
   price: number | null;
   wholesalePrice: number | null;
   wholesaleMinQuantity: number | null;
+  cartonPrice: number | null;
+  cartonQuantity: number | null;
   availability: Availability | null;
   categoryId?: string | null;
   specifications?: Record<string, string>;
@@ -50,6 +55,7 @@ export type ListingInput = {
 
 const LISTING_COLUMNS = `
   id, owner_id, title, description, price, wholesale_price, wholesale_min_quantity,
+  carton_price, carton_quantity,
   currency, availability, status,
   category_id, specifications, created_at, updated_at
 `;
@@ -99,6 +105,8 @@ function toListing(row: ListingRow): ListingRecord {
     price: row.price,
     wholesalePrice: row.wholesale_price,
     wholesaleMinQuantity: row.wholesale_min_quantity,
+    cartonPrice: row.carton_price,
+    cartonQuantity: row.carton_quantity,
     currency: row.currency,
     availability: row.availability,
     status: row.status,
@@ -234,6 +242,30 @@ export function validateDualPricing(
   return null;
 }
 
+export function validateCartonPricing(
+  price: number | null,
+  cartonPrice: number | null,
+  cartonQuantity: number | null,
+): string | null {
+  if (cartonPrice !== null || cartonQuantity !== null) {
+    if (price === null || price <= 0) {
+      return "Retail price must be greater than zero when carton pricing is set.";
+    }
+    if (cartonPrice === null || cartonPrice <= 0) {
+      return "Carton price must be greater than zero.";
+    }
+    if (cartonQuantity === null || !Number.isInteger(cartonQuantity) || cartonQuantity < 2) {
+      return "Units per carton must be a whole number of at least 2.";
+    }
+    // Carton price per unit should be less than or equal to retail price
+    const cartonUnitPrice = cartonPrice / cartonQuantity;
+    if (cartonUnitPrice > price) {
+      return "Carton price per unit must be less than or equal to the retail price.";
+    }
+  }
+  return null;
+}
+
 export function getPublishErrors(listing: ListingWithDetails): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!listing.title) {
@@ -275,6 +307,19 @@ export function getPublishErrors(listing: ListingWithDetails): Record<string, st
       errors.wholesalePrice = dualError;
     } else {
       errors.wholesaleMinQuantity = dualError;
+    }
+  }
+  // Carton pricing is optional, but if set, validate it
+  const cartonError = validateCartonPricing(
+    listing.price,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
+  if (cartonError) {
+    if (cartonError.includes("Carton price")) {
+      errors.cartonPrice = cartonError;
+    } else {
+      errors.cartonQuantity = cartonError;
     }
   }
   if (!listing.availability) {
@@ -398,6 +443,14 @@ export async function createListing(
   if (dualError) {
     return { error: dualError };
   }
+  const cartonError = validateCartonPricing(
+    input.price,
+    input.cartonPrice,
+    input.cartonQuantity,
+  );
+  if (cartonError) {
+    return { error: cartonError };
+  }
   const catalog = resolveCatalog(input.categoryId, input.specifications, null, {});
   if (catalog.error) {
     return { error: catalog.error };
@@ -408,8 +461,8 @@ export async function createListing(
   getDb()
     .prepare(
       `INSERT INTO listings
-        (id, owner_id, title, description, price, wholesale_price, wholesale_min_quantity, currency, availability, status, category_id, specifications, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
+        (id, owner_id, title, description, price, wholesale_price, wholesale_min_quantity, carton_price, carton_quantity, currency, availability, status, category_id, specifications, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -419,6 +472,8 @@ export async function createListing(
       input.price,
       input.wholesalePrice,
       input.wholesaleMinQuantity,
+      input.cartonPrice,
+      input.cartonQuantity,
       MARKETPLACE_CURRENCY,
       input.availability,
       catalog.categoryId,
@@ -456,6 +511,14 @@ export async function updateListing(
   if (dualError) {
     return { error: dualError };
   }
+  const cartonError = validateCartonPricing(
+    input.price,
+    input.cartonPrice,
+    input.cartonQuantity,
+  );
+  if (cartonError) {
+    return { error: cartonError };
+  }
 
   const catalog = resolveCatalog(
     input.categoryId,
@@ -472,7 +535,7 @@ export async function updateListing(
     .prepare(
       `UPDATE listings
        SET title = ?, description = ?, price = ?, wholesale_price = ?, wholesale_min_quantity = ?,
-           availability = ?, currency = ?, category_id = ?, specifications = ?, updated_at = ?
+           carton_price = ?, carton_quantity = ?, availability = ?, currency = ?, category_id = ?, specifications = ?, updated_at = ?
        WHERE id = ? AND owner_id = ?`,
     )
     .run(
@@ -481,6 +544,8 @@ export async function updateListing(
       input.price,
       input.wholesalePrice,
       input.wholesaleMinQuantity,
+      input.cartonPrice,
+      input.cartonQuantity,
       input.availability,
       MARKETPLACE_CURRENCY,
       catalog.categoryId,

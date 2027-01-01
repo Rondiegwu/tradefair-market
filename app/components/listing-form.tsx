@@ -129,6 +129,43 @@ export function ListingForm({ listing, categories }: ListingFormProps) {
           </p>
         ) : null}
       </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="cartonPrice" className="text-sm font-medium">
+          Carton Price (₦)
+        </label>
+        <input
+          id="cartonPrice"
+          name="cartonPrice"
+          type="number"
+          min="1"
+          step="1"
+          defaultValue={listing?.cartonPrice ?? ""}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+          placeholder="e.g., 50000"
+        />
+        {state.fieldErrors?.cartonPrice ? (
+          <p className="text-sm text-red-700">{state.fieldErrors.cartonPrice}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="cartonQuantity" className="text-sm font-medium">
+          Units per Carton
+        </label>
+        <input
+          id="cartonQuantity"
+          name="cartonQuantity"
+          type="number"
+          min="2"
+          step="1"
+          defaultValue={listing?.cartonQuantity ?? ""}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+        />
+        {state.fieldErrors?.cartonQuantity ? (
+          <p className="text-sm text-red-700">
+            {state.fieldErrors.cartonQuantity}
+          </p>
+        ) : null}
+      </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Availability</legend>
         <label className="flex items-center gap-2">

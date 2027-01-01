@@ -14,9 +14,6 @@ async function SellerShopContent() {
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-12">
         <h1 className="text-3xl font-semibold">Vendor shop form unavailable</h1>
         <p>Admins manage verification from the shop verification list.</p>
-        <Link href="/admin/shops" className="underline">
-          Open shop verification
-        </Link>
       </main>
     );
   }

@@ -4,7 +4,7 @@ export type PhotoContentType = "image/jpeg" | "image/png" | "image/webp";
 export type MarketZone = "Trade Fair" | "Balogun";
 export type VerificationStatus = "unverified" | "verified";
 export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
-export type PriceTier = "retail" | "wholesale";
+export type PriceTier = "retail" | "wholesale" | "carton";
 export type PaymentOutcome = "paid" | "failed" | "cancelled";
 
 export type ProductStatus = "draft" | "active" | "pending_review" | "archived";
@@ -88,6 +88,8 @@ export type ListingRecord = {
   price: number | null;
   wholesalePrice: number | null;
   wholesaleMinQuantity: number | null;
+  cartonPrice: number | null;
+  cartonQuantity: number | null;
   currency: "NGN";
   availability: Availability | null;
   status: ListingStatus;

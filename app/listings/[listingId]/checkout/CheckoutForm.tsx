@@ -6,6 +6,11 @@ import Link from "next/link";
 import { startCheckoutAction } from "@/app/actions/orders";
 import type { ListingWithDetails } from "@/lib/types";
 import { formatNgn } from "@/lib/format/currency";
+import {
+  determinePriceTier,
+  calculateUnitPrice,
+  calculateTotalPrice,
+} from "@/lib/utils/pricing";
 
 // Generate a client-side idempotency key (stored in sessionStorage for this session)
 function generateIdempotencyKey(): string {
@@ -47,11 +52,26 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
   const [buyerEmail, setBuyerEmailState] = useState("");
   const [showEmailInput, setShowEmailInput] = useState(false);
 
-  const priceTier = listing.wholesaleMinQuantity !== null && quantity >= listing.wholesaleMinQuantity
-    ? "wholesale" as const
-    : "retail" as const;
-  const unitPrice = priceTier === "retail" ? listing.price : listing.wholesalePrice;
-  const total = unitPrice !== null ? unitPrice * quantity : 0;
+  const priceTier = determinePriceTier(
+    quantity,
+    listing.wholesaleMinQuantity,
+    listing.cartonQuantity,
+  );
+  const unitPrice = calculateUnitPrice(
+    priceTier,
+    listing.price,
+    listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
+  const total = calculateTotalPrice(
+    priceTier,
+    quantity,
+    listing.price,
+    listing.wholesalePrice,
+    listing.cartonPrice,
+    listing.cartonQuantity,
+  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,14 +139,16 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
           <div>
             <dt className="text-sm font-medium text-zinc-600">Total</dt>
             <dd className="text-xl font-semibold text-zinc-900">
-              {total > 0 ? formatNgn(total) : "—"}
+              {total !== null && total > 0 ? formatNgn(total) : "—"}
             </dd>
           </div>
         </dl>
         <p className="text-sm text-zinc-600">
           {priceTier === "retail"
             ? `Wholesale price applies from ${listing.wholesaleMinQuantity} units.`
-            : `Retail price applies below ${listing.wholesaleMinQuantity} units.`}
+            : priceTier === "wholesale"
+            ? `Retail price applies below ${listing.wholesaleMinQuantity} units.`
+            : `Carton price applies for multiples of ${listing.cartonQuantity ?? 0} units (${listing.cartonQuantity ?? 0}, ${(listing.cartonQuantity ?? 0) * 2}, ${(listing.cartonQuantity ?? 0) * 3}...). Unit price in carton: ${formatNgn((listing.cartonPrice ?? 0) / (listing.cartonQuantity ?? 1))}.`}
         </p>
       </section>
 
@@ -171,10 +193,10 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
 
           <button
             type="submit"
-            disabled={isLoading || total === 0}
+            disabled={isLoading || total === null || total === 0}
             className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60"
           >
-            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total)} with Paystack`}
+            {isLoading ? "Starting checkout..." : `Pay ${formatNgn(total ?? 0)} with Paystack`}
           </button>
         </form>
       </section>

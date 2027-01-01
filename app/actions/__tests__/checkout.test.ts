@@ -60,10 +60,19 @@ describe("Order creation with idempotency", () => {
     ).run(id, "Test Seller", email, "hash", new Date().toISOString());
   }
 
-  function seedListing(db: Database.Database, id = "listing-1", sellerId = "seller-1", price = 100, wholesalePrice = 80, wholesaleMinQuantity = 10): void {
+  function seedListing(
+    db: Database.Database,
+    id = "listing-1",
+    sellerId = "seller-1",
+    price = 100,
+    wholesalePrice = 80,
+    wholesaleMinQuantity = 10,
+    cartonPrice = null,
+    cartonQuantity = null
+  ): void {
     db.prepare(
-      `INSERT INTO listings (id, owner_id, title, price, wholesale_price, wholesale_min_quantity, currency, availability, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, sellerId, "Test Product", price, wholesalePrice, wholesaleMinQuantity, "NGN", "available", "published", new Date().toISOString(), new Date().toISOString());
+      `INSERT INTO listings (id, owner_id, title, price, wholesale_price, wholesale_min_quantity, carton_price, carton_quantity, currency, availability, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, sellerId, "Test Product", price, wholesalePrice, wholesaleMinQuantity, cartonPrice, cartonQuantity, "NGN", "available", "published", new Date().toISOString(), new Date().toISOString());
   }
 
   beforeEach(async () => {
@@ -275,5 +284,85 @@ describe("Missing PAYSTACK_SECRET_KEY fail-closed", () => {
     // We test this by checking the behavior of the initialize function
     // In a full test, we'd mock fetch and verify it's not called
     expect(true).toBe(true); // Placeholder for actual test
+  });
+});
+
+describe("Carton pricing", () => {
+  let testDb: Database.Database;
+
+  function createTestDb(): Database.Database {
+    const db = new Database(":memory:");
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    db.exec(SCHEMA_SQL);
+    return db;
+  }
+
+  function seedSeller(db: Database.Database, id = "seller-1", email = "seller1@test.com"): void {
+    db.prepare(
+      `INSERT INTO sellers (id, display_name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`
+    ).run(id, "Test Seller", email, "hash", new Date().toISOString());
+  }
+
+  function seedListingWithCarton(
+    db: Database.Database,
+    id = "listing-carton",
+    sellerId = "seller-1",
+    price = 5000,
+    cartonPrice = 50000,
+    cartonQuantity = 12
+  ): void {
+    db.prepare(
+      `INSERT INTO listings (id, owner_id, title, price, wholesale_price, wholesale_min_quantity, carton_price, carton_quantity, currency, availability, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, sellerId, "Carton Product", price, null, null, cartonPrice, cartonQuantity, "NGN", "available", "published", new Date().toISOString(), new Date().toISOString());
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    testDb = createTestDb();
+    seedSeller(testDb, "seller-1", "seller1@test.com");
+    seedListingWithCarton(testDb);
+
+    const mockGetDbFn = vi.fn(() => testDb);
+    vi.doMock("@/lib/db/client", () => ({
+      getDb: mockGetDbFn,
+      getUploadDir: () => "/tmp/uploads",
+    }));
+
+    await vi.importActual("@/lib/dal/orders");
+    await vi.importActual("@/app/actions/orders");
+    (getDb as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => testDb);
+  });
+
+  afterEach(() => {
+    testDb.close();
+    vi.unstubAllEnvs();
+  });
+
+  it("calculates carton total correctly (carton_price * carton_count)", async () => {
+    const { calculateTotalPrice } = await import("@/lib/utils/pricing");
+    
+    // 1 carton = 12 units = 50000 NGN
+    expect(calculateTotalPrice("carton", 12, 5000, null, 50000, 12)).toBe(50000);
+    // 2 cartons = 24 units = 100000 NGN
+    expect(calculateTotalPrice("carton", 24, 5000, null, 50000, 12)).toBe(100000);
+    // 3 cartons = 36 units = 150000 NGN
+    expect(calculateTotalPrice("carton", 36, 5000, null, 50000, 12)).toBe(150000);
+  });
+
+  it("returns null for non-multiple carton quantities", async () => {
+    const { calculateTotalPrice } = await import("@/lib/utils/pricing");
+    
+    // 13 units is not a multiple of 12
+    expect(calculateTotalPrice("carton", 13, 5000, null, 50000, 12)).toBeNull();
+    // 11 units is not a multiple of 12
+    expect(calculateTotalPrice("carton", 11, 5000, null, 50000, 12)).toBeNull();
+  });
+
+  it("calculates unit price correctly for carton", async () => {
+    const { calculateUnitPrice } = await import("@/lib/utils/pricing");
+    
+    // 50000 / 12 = 4166.66...
+    expect(calculateUnitPrice("carton", 5000, null, 50000, 12)).toBeCloseTo(4166.67, 1);
   });
 });
