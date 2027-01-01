@@ -5,7 +5,13 @@ CREATE TABLE IF NOT EXISTS sellers (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL
+  password_hash TEXT NOT NULL,
+  user_id TEXT UNIQUE,
+  store_name TEXT,
+  slug TEXT UNIQUE,
+  payout_subaccount_code TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS listings (
@@ -67,6 +73,29 @@ CREATE TABLE IF NOT EXISTS shop_profiles (
   updated_at TEXT NOT NULL,
   FOREIGN KEY (vendor_id) REFERENCES sellers(id)
 );
+
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  sku TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL,
+  unit_price_kobo INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'NGN',
+  moq INTEGER NOT NULL DEFAULT 1,
+  pack_size_label TEXT,
+  stock_qty INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (seller_id) REFERENCES sellers(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_seller_status ON products(seller_id, status);
+CREATE INDEX IF NOT EXISTS idx_products_category_status ON products(category, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_slug ON products(slug);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sku ON products(sku);
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,

@@ -30,6 +30,8 @@ export function getDb(): Database.Database {
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA_SQL);
   ensureListingCatalogColumns(db);
+  ensureProductColumns(db);
+  ensureSellerColumns(db);
   seedMarketplace(db);
   return db;
 }
@@ -44,7 +46,7 @@ function ensureListingCatalogColumns(database: Database.Database): void {
   }
   if (!listingNames.has("specifications")) {
     database.exec(
-      "ALTER TABLE listings ADD COLUMN specifications TEXT NOT NULL DEFAULT '{}'",
+      "ALTER TABLE listings ADD COLUMN specifications TEXT NOT NULL DEFAULT '{}'"
     );
   }
   if (!listingNames.has("wholesale_price")) {
@@ -74,4 +76,94 @@ function ensureListingCatalogColumns(database: Database.Database): void {
   database.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_reference ON payments(reference)",
   );
+}
+
+function ensureProductColumns(database: Database.Database): void {
+  const productColumns = database
+    .prepare("PRAGMA table_info(products)")
+    .all() as { name: string }[];
+  const productNames = new Set(productColumns.map((column) => column.name));
+
+  if (!productNames.has("id")) {
+    database.exec(`
+      CREATE TABLE products (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        sku TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL,
+        unit_price_kobo INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'NGN',
+        moq INTEGER NOT NULL DEFAULT 1,
+        pack_size_label TEXT,
+        stock_qty INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (seller_id) REFERENCES sellers(id)
+      )
+    `);
+    database.exec("CREATE INDEX IF NOT EXISTS idx_products_seller_status ON products(seller_id, status)");
+    database.exec("CREATE INDEX IF NOT EXISTS idx_products_category_status ON products(category, status)");
+    database.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_slug ON products(slug)");
+    database.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sku ON products(sku)");
+    return;
+  }
+
+  if (!productNames.has("unit_price_kobo")) {
+    database.exec("ALTER TABLE products ADD COLUMN unit_price_kobo INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!productNames.has("currency")) {
+    database.exec("ALTER TABLE products ADD COLUMN currency TEXT NOT NULL DEFAULT 'NGN'");
+  }
+  if (!productNames.has("moq")) {
+    database.exec("ALTER TABLE products ADD COLUMN moq INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!productNames.has("pack_size_label")) {
+    database.exec("ALTER TABLE products ADD COLUMN pack_size_label TEXT");
+  }
+  if (!productNames.has("stock_qty")) {
+    database.exec("ALTER TABLE products ADD COLUMN stock_qty INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!productNames.has("status")) {
+    database.exec("ALTER TABLE products ADD COLUMN status TEXT NOT NULL DEFAULT 'draft'");
+  }
+  if (!productNames.has("created_at")) {
+    database.exec("ALTER TABLE products ADD COLUMN created_at TEXT NOT NULL");
+  }
+  if (!productNames.has("updated_at")) {
+    database.exec("ALTER TABLE products ADD COLUMN updated_at TEXT NOT NULL");
+  }
+
+  database.exec("CREATE INDEX IF NOT EXISTS idx_products_seller_status ON products(seller_id, status)");
+  database.exec("CREATE INDEX IF NOT EXISTS idx_products_category_status ON products(category, status)");
+  database.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_slug ON products(slug)");
+  database.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sku ON products(sku)");
+}
+
+function ensureSellerColumns(database: Database.Database): void {
+  const sellerColumns = database
+    .prepare("PRAGMA table_info(sellers)")
+    .all() as { name: string }[];
+  const sellerNames = new Set(sellerColumns.map((column) => column.name));
+
+  if (!sellerNames.has("user_id")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN user_id TEXT UNIQUE");
+  }
+  if (!sellerNames.has("store_name")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN store_name TEXT");
+  }
+  if (!sellerNames.has("slug")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN slug TEXT UNIQUE");
+  }
+  if (!sellerNames.has("payout_subaccount_code")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN payout_subaccount_code TEXT");
+  }
+  if (!sellerNames.has("status")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+  }
+  if (!sellerNames.has("created_at")) {
+    database.exec("ALTER TABLE sellers ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))");
+  }
 }

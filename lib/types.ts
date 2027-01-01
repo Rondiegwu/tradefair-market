@@ -7,17 +7,36 @@ export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
 export type PriceTier = "retail" | "wholesale";
 export type PaymentOutcome = "paid" | "failed" | "cancelled";
 
+export type ProductStatus = "draft" | "active" | "pending_review" | "archived";
+export type SellerStatus = "active" | "suspended" | "pending_verification";
+
 export type SellerRecord = {
   id: string;
   displayName: string;
   email: string;
   passwordHash: string;
+  userId: string | null;
+  storeName: string | null;
+  slug: string | null;
+  payoutSubaccountCode: string | null;
+  status: SellerStatus;
+  createdAt: string;
 };
 
 export type PublicSeller = {
   id: string;
   displayName: string;
   email: string;
+};
+
+export type Seller = {
+  id: string;
+  displayName: string;
+  email: string;
+  storeName: string | null;
+  slug: string | null;
+  status: SellerStatus;
+  createdAt: string;
 };
 
 export type Vendor = {
@@ -36,10 +55,6 @@ export type PublicAdmin = {
   id: string;
   displayName: string;
   email: string;
-};
-
-export type Seller = {
-  id: string;
 };
 
 export type Admin = {
@@ -119,6 +134,46 @@ export type ShopProfile = ShopProfileRecord;
 
 export type ShopProfileWithVendor = ShopProfileRecord & {
   vendor: Vendor;
+};
+
+export type ProductRecord = {
+  id: string;
+  sellerId: string;
+  title: string;
+  slug: string;
+  sku: string;
+  category: string;
+  unitPriceKobo: number;
+  currency: string;
+  moq: number;
+  packSizeLabel: string | null;
+  stockQty: number;
+  status: ProductStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Product = ProductRecord;
+
+export type ProductInput = {
+  title: string;
+  slug: string;
+  sku: string;
+  category: string;
+  unitPriceKobo: number;
+  currency?: string;
+  moq: number;
+  packSizeLabel?: string | null;
+  stockQty?: number;
+  status?: ProductStatus;
+};
+
+export type ProductWithSeller = ProductRecord & {
+  seller: Seller;
+};
+
+export type ProductWithDetails = ProductRecord & {
+  seller: Seller;
 };
 
 export type VerificationBadgeState = {

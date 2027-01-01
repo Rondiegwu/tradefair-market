@@ -18,9 +18,10 @@ function createTestDb(): Database.Database {
 }
 
 function seedTestData(db: Database.Database) {
+  const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO sellers (id, display_name, email, password_hash) VALUES (?, ?, ?, ?)`
-  ).run("seller-test", "Test Seller", "seller@test.com", "hash");
+    `INSERT INTO sellers (id, display_name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`
+  ).run("seller-test", "Test Seller", "seller@test.com", "hash", now);
 
   db.prepare(
     `INSERT INTO listings (id, owner_id, title, price, currency, status, availability, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
