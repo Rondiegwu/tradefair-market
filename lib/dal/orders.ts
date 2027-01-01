@@ -15,6 +15,11 @@ type OrderRow = {
   total: number;
   status: OrderStatus;
   created_at: string;
+  currency: string;
+  idempotency_key: string | null;
+  paystack_reference: string | null;
+  authorization_url: string | null;
+  access_code: string | null;
 };
 
 function toOrder(row: OrderRow): Order {
@@ -28,6 +33,11 @@ function toOrder(row: OrderRow): Order {
     total: row.total,
     status: row.status,
     createdAt: row.created_at,
+    currency: row.currency,
+    idempotencyKey: row.idempotency_key,
+    paystackReference: row.paystack_reference,
+    authorizationUrl: row.authorization_url,
+    accessCode: row.access_code,
   };
 }
 
@@ -38,20 +48,113 @@ export function createOrder(
   priceTier: PriceTier,
   unitPrice: number,
   total: number,
+  currency: string = "NGN",
 ): { order?: Order; error?: string } {
   const now = new Date().toISOString();
   const id = randomUUID();
   getDb()
     .prepare(
       `INSERT INTO orders
-        (id, listing_id, seller_id, quantity, price_tier, unit_price, total, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
+        (id, listing_id, seller_id, quantity, price_tier, unit_price, total, status, created_at, currency)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
     )
-    .run(id, listingId, sellerId, quantity, priceTier, unitPrice, total, now);
+    .run(id, listingId, sellerId, quantity, priceTier, unitPrice, total, now, currency);
   const row = getDb()
     .prepare(`SELECT * FROM orders WHERE id = ?`)
     .get(id) as OrderRow | undefined;
   return row ? { order: toOrder(row) } : { error: "The order could not be created." };
+}
+
+export function createOrderWithIdempotency(
+  listingId: string,
+  sellerId: string,
+  quantity: number,
+  priceTier: PriceTier,
+  unitPrice: number,
+  total: number,
+  currency: string,
+  idempotencyKey: string,
+): { order?: Order; error?: string; exists?: boolean } {
+  const db = getDb();
+
+  // Check for existing order with same idempotency key
+  const existing = db
+    .prepare(`SELECT * FROM orders WHERE idempotency_key = ?`)
+    .get(idempotencyKey) as OrderRow | undefined;
+
+  if (existing) {
+    return { order: toOrder(existing), exists: true };
+  }
+
+  const now = new Date().toISOString();
+  const id = randomUUID();
+
+  try {
+    db.prepare(
+      `INSERT INTO orders
+        (id, listing_id, seller_id, quantity, price_tier, unit_price, total, status, created_at, currency, idempotency_key)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
+    ).run(id, listingId, sellerId, quantity, priceTier, unitPrice, total, now, currency, idempotencyKey);
+
+    const row = db
+      .prepare(`SELECT * FROM orders WHERE id = ?`)
+      .get(id) as OrderRow | undefined;
+    return row ? { order: toOrder(row) } : { error: "The order could not be created." };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
+      // Race condition - another request created the order
+      const existing = db
+        .prepare(`SELECT * FROM orders WHERE idempotency_key = ?`)
+        .get(idempotencyKey) as OrderRow | undefined;
+      if (existing) {
+        return { order: toOrder(existing), exists: true };
+      }
+    }
+    return { error: "The order could not be created." };
+  }
+}
+
+export function updateOrderPaystackInfo(
+  orderId: string,
+  paystackReference: string,
+  authorizationUrl: string,
+  accessCode: string,
+): { order?: Order; error?: string } {
+  const db = getDb();
+  const info = db
+    .prepare(
+      `UPDATE orders
+       SET paystack_reference = ?, authorization_url = ?, access_code = ?
+       WHERE id = ?`
+    )
+    .run(paystackReference, authorizationUrl, accessCode, orderId);
+
+  if (info.changes !== 1) {
+    return { error: "The order could not be updated." };
+  }
+
+  const row = db
+    .prepare(`SELECT * FROM orders WHERE id = ?`)
+    .get(orderId) as OrderRow | undefined;
+  return row ? { order: toOrder(row) } : { error: "The order could not be updated." };
+}
+
+export function getOrderByIdempotencyKey(
+  idempotencyKey: string
+): Order | null {
+  const row = getDb()
+    .prepare(`SELECT * FROM orders WHERE idempotency_key = ?`)
+    .get(idempotencyKey) as OrderRow | undefined;
+  return row ? toOrder(row) : null;
+}
+
+export function getOrderByPaystackReference(
+  paystackReference: string
+): Order | null {
+  const row = getDb()
+    .prepare(`SELECT * FROM orders WHERE paystack_reference = ?`)
+    .get(paystackReference) as OrderRow | undefined;
+  return row ? toOrder(row) : null;
 }
 
 export function updateOrderStatus(

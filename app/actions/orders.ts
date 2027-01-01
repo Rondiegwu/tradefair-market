@@ -2,9 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { getListingById } from "@/lib/dal/listings";
-import { createOrder, getOrder } from "@/lib/dal/orders";
+import { getProductById } from "@/lib/dal/products";
+import {
+  createOrder,
+  createOrderWithIdempotency,
+  updateOrderPaystackInfo,
+  getOrder,
+} from "@/lib/dal/orders";
+import { validateAndReserveStock } from "@/lib/dal/products";
 import { recordPayment, getPaymentByReference } from "@/lib/dal/payments";
 import { ngnToKobo, verifyPaystackTransaction } from "@/lib/payments/paystack-verify";
+import { usdToNgbKobo } from "@/lib/validation";
 import type { PaymentOutcome, PriceTier } from "@/lib/types";
 
 function determinePriceTier(
@@ -28,13 +36,78 @@ function calculateUnitPrice(
   return wholesalePrice;
 }
 
+// Generate a unique Paystack reference
+function generatePaystackReference(): string {
+  const timestamp = Date.now();
+  const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `tf_${timestamp}_${randomPart}`;
+}
+
+// Initialize Paystack transaction
+async function initializePaystackTransaction(
+  email: string,
+  amountKobo: number,
+  reference: string,
+  callbackUrl: string,
+  metadata: Record<string, unknown>
+): Promise<{ authorizationUrl: string; accessCode: string; paystackReference: string } | { error: string }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) {
+    return { error: "Paystack secret key not configured." };
+  }
+
+  const response = await fetch("https://api.paystack.co/transaction/initialize", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      amount: amountKobo,
+      reference,
+      currency: "NGN",
+      callback_url: callbackUrl,
+      metadata,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    return { error: `Paystack initialization failed: ${response.status} ${errorText}` };
+  }
+
+  const data = await response.json();
+  if (!data.status) {
+    return { error: data.message ?? "Paystack initialization failed" };
+  }
+
+  return {
+    authorizationUrl: data.data.authorization_url,
+    accessCode: data.data.access_code,
+    paystackReference: data.data.reference,
+  };
+}
+
 export async function startCheckoutAction(
   listingId: string,
   quantity: number,
-): Promise<{ orderId?: string; error?: string }> {
+  idempotencyKey: string,
+  buyerEmail: string,
+): Promise<{ orderId?: string; authorizationUrl?: string; error?: string }> {
   // Validate quantity
   if (!Number.isInteger(quantity) || quantity < 1) {
     return { error: "Quantity must be a whole number of at least 1." };
+  }
+
+  // Validate idempotency key
+  if (!idempotencyKey || idempotencyKey.length < 16) {
+    return { error: "Invalid idempotency key." };
+  }
+
+  // Validate buyer email
+  if (!buyerEmail || !buyerEmail.includes("@")) {
+    return { error: "Valid buyer email is required." };
   }
 
   const listing = getListingById(listingId);
@@ -79,19 +152,69 @@ export async function startCheckoutAction(
     return { error: "Retail price is not available for this listing." };
   }
 
-  const total = unitPrice * quantity;
+  // Convert USD prices to NGN kobo (server-side authoritative)
+  const unitPriceKobo = usdToNgbKobo(unitPrice);
+  const totalKobo = unitPriceKobo * quantity;
 
-  const result = createOrder(
+  // Build callback URL from server-configured APP_URL
+  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+  const callbackUrl = `${appUrl}/listings/${listingId}/checkout/success`;
+
+  // Create or retrieve idempotent order
+  const paystackReference = generatePaystackReference();
+  const orderResult = createOrderWithIdempotency(
     listingId,
     listing.ownerId,
     quantity,
     priceTier,
     unitPrice,
-    total,
+    unitPrice * quantity, // Keep total in USD for order record (legacy compatibility)
+    "NGN", // Currency for Paystack
+    `checkout_${listingId}_${idempotencyKey}`, // Internal idempotency key
   );
-  if (!result.order) {
-    return { error: result.error };
+
+  if (orderResult.error) {
+    return { error: orderResult.error };
   }
+
+  const order = orderResult.order!;
+
+  // If order already exists (replay), check if we already have Paystack info
+  if (orderResult.exists && order.authorizationUrl) {
+    return { orderId: order.id, authorizationUrl: order.authorizationUrl };
+  }
+
+  // Initialize Paystack transaction
+  const initResult = await initializePaystackTransaction(
+    buyerEmail,
+    totalKobo,
+    paystackReference,
+    callbackUrl,
+    {
+      orderId: order.id,
+      listingId,
+      quantity,
+      priceTier,
+      idempotencyKey: `checkout_${listingId}_${idempotencyKey}`,
+    }
+  );
+
+  if ("error" in initResult) {
+    return { error: initResult.error };
+  }
+
+  // Store Paystack info on order
+  const updateResult = updateOrderPaystackInfo(
+    order.id,
+    initResult.paystackReference,
+    initResult.authorizationUrl,
+    initResult.accessCode
+  );
+
+  if (updateResult.error) {
+    return { error: updateResult.error };
+  }
+
   revalidatePath(`/listings/${listingId}/checkout`);
   revalidatePath(`/listings/${listingId}`);
   revalidatePath("/catalog");
@@ -99,7 +222,8 @@ export async function startCheckoutAction(
   if (listing.categoryId) {
     revalidatePath(`/catalog/${listing.categoryId}`);
   }
-  return { orderId: result.order.id };
+
+  return { orderId: order.id, authorizationUrl: initResult.authorizationUrl };
 }
 
 export async function recordPaymentAction(

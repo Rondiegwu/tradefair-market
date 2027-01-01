@@ -32,6 +32,7 @@ export function getDb(): Database.Database {
   ensureListingCatalogColumns(db);
   ensureProductColumns(db);
   ensureSellerColumns(db);
+  ensureOrderColumns(db);
   seedMarketplace(db);
   return db;
 }
@@ -149,13 +150,13 @@ function ensureSellerColumns(database: Database.Database): void {
   const sellerNames = new Set(sellerColumns.map((column) => column.name));
 
   if (!sellerNames.has("user_id")) {
-    database.exec("ALTER TABLE sellers ADD COLUMN user_id TEXT UNIQUE");
+    database.exec("ALTER TABLE sellers ADD COLUMN user_id TEXT");
   }
   if (!sellerNames.has("store_name")) {
     database.exec("ALTER TABLE sellers ADD COLUMN store_name TEXT");
   }
   if (!sellerNames.has("slug")) {
-    database.exec("ALTER TABLE sellers ADD COLUMN slug TEXT UNIQUE");
+    database.exec("ALTER TABLE sellers ADD COLUMN slug TEXT");
   }
   if (!sellerNames.has("payout_subaccount_code")) {
     database.exec("ALTER TABLE sellers ADD COLUMN payout_subaccount_code TEXT");
@@ -164,6 +165,45 @@ function ensureSellerColumns(database: Database.Database): void {
     database.exec("ALTER TABLE sellers ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
   }
   if (!sellerNames.has("created_at")) {
-    database.exec("ALTER TABLE sellers ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))");
+    database.exec("ALTER TABLE sellers ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
   }
+
+  // Create unique indexes if they don't exist (for columns that should be unique)
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sellers_user_id ON sellers(user_id) WHERE user_id IS NOT NULL"
+  );
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sellers_slug ON sellers(slug) WHERE slug IS NOT NULL"
+  );
+}
+
+function ensureOrderColumns(database: Database.Database): void {
+  const orderColumns = database
+    .prepare("PRAGMA table_info(orders)")
+    .all() as { name: string }[];
+  const orderNames = new Set(orderColumns.map((column) => column.name));
+
+  if (!orderNames.has("currency")) {
+    database.exec("ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'NGN'");
+  }
+  if (!orderNames.has("idempotency_key")) {
+    database.exec("ALTER TABLE orders ADD COLUMN idempotency_key TEXT");
+  }
+  if (!orderNames.has("paystack_reference")) {
+    database.exec("ALTER TABLE orders ADD COLUMN paystack_reference TEXT");
+  }
+  if (!orderNames.has("authorization_url")) {
+    database.exec("ALTER TABLE orders ADD COLUMN authorization_url TEXT");
+  }
+  if (!orderNames.has("access_code")) {
+    database.exec("ALTER TABLE orders ADD COLUMN access_code TEXT");
+  }
+
+  // Create unique indexes (will be no-op if already exist)
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL"
+  );
+  database.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_paystack_reference ON orders(paystack_reference) WHERE paystack_reference IS NOT NULL"
+  );
 }

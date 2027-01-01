@@ -5,6 +5,31 @@ import { useRouter } from "next/navigation";
 import { startCheckoutAction } from "@/app/actions/orders";
 import type { ListingWithDetails } from "@/lib/types";
 
+function generateIdempotencyKey(): string {
+  const timestamp = Date.now();
+  const randomPart = Math.random().toString(36).substring(2, 15);
+  return `client_${timestamp}_${randomPart}`;
+}
+
+function getOrCreateIdempotencyKey(): string {
+  if (typeof window === "undefined") {
+    return generateIdempotencyKey();
+  }
+  let key = sessionStorage.getItem("checkout_idempotency_key");
+  if (!key) {
+    key = generateIdempotencyKey();
+    sessionStorage.setItem("checkout_idempotency_key", key);
+  }
+  return key;
+}
+
+function getBuyerEmail(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  return sessionStorage.getItem("checkout_buyer_email") ?? "";
+}
+
 export function ListingActions({ listing }: { listing: ListingWithDetails }) {
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
@@ -33,10 +58,26 @@ export function ListingActions({ listing }: { listing: ListingWithDetails }) {
     setActionError(null);
     setIsLoading(true);
 
-    const result = await startCheckoutAction(listing.id, quantity);
+    const idempotencyKey = `checkout_${listing.id}_${generateIdempotencyKey()}`;
+    const buyerEmail = getBuyerEmail();
+
+    if (!buyerEmail) {
+      // Prompt for email - in a real app you'd show a modal
+      setActionError("Please set your email in sessionStorage or add email input to UI");
+      setIsLoading(false);
+      return;
+    }
+
+    const result = await startCheckoutAction(listing.id, quantity, idempotencyKey, buyerEmail);
     if (result.error) {
       setActionError(result.error);
       setIsLoading(false);
+      return;
+    }
+
+    if (result.authorizationUrl) {
+      // Redirect to Paystack authorization URL
+      window.location.href = result.authorizationUrl;
       return;
     }
 

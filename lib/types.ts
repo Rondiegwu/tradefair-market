@@ -191,6 +191,11 @@ export type Order = {
   total: number;
   status: OrderStatus;
   createdAt: string;
+  currency: string;
+  idempotencyKey: string | null;
+  paystackReference: string | null;
+  authorizationUrl: string | null;
+  accessCode: string | null;
 };
 
 export type OrderRecord = Order;

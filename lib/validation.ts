@@ -9,6 +9,14 @@ export const ALLOWED_PHOTO_TYPES = [
 ] as const;
 export const MARKET_ZONES = ["Trade Fair", "Balogun"] as const;
 
+// USD to NGN exchange rate (approximate, should be configurable in production)
+export const USD_TO_NGN_RATE = 1550;
+
+// Convert USD amount to NGN kobo (integer)
+export function usdToNgbKobo(usdAmount: number): number {
+  return Math.round(usdAmount * USD_TO_NGN_RATE * 100);
+}
+
 export function trimToNull(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") {
     return null;

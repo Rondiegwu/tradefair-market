@@ -10,11 +10,45 @@ function formatNGN(amount: number): string {
   return `₦${amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// Generate a client-side idempotency key (stored in sessionStorage for this session)
+function generateIdempotencyKey(): string {
+  const timestamp = Date.now();
+  const randomPart = Math.random().toString(36).substring(2, 15);
+  return `client_${timestamp}_${randomPart}`;
+}
+
+function getOrCreateIdempotencyKey(): string {
+  if (typeof window === "undefined") {
+    return generateIdempotencyKey();
+  }
+  let key = sessionStorage.getItem("checkout_idempotency_key");
+  if (!key) {
+    key = generateIdempotencyKey();
+    sessionStorage.setItem("checkout_idempotency_key", key);
+  }
+  return key;
+}
+
+function getBuyerEmail(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  return sessionStorage.getItem("checkout_buyer_email") ?? "";
+}
+
+function setBuyerEmail(email: string) {
+  if (typeof window !== "undefined") {
+    sessionStorage.setItem("checkout_buyer_email", email);
+  }
+}
+
 export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [buyerEmail, setBuyerEmailState] = useState("");
+  const [showEmailInput, setShowEmailInput] = useState(false);
 
   const priceTier = listing.wholesaleMinQuantity !== null && quantity >= listing.wholesaleMinQuantity
     ? "wholesale" as const
@@ -27,10 +61,26 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
     setActionError(null);
     setIsLoading(true);
 
-    const result = await startCheckoutAction(listing.id, quantity);
+    const idempotencyKey = getOrCreateIdempotencyKey();
+    const email = buyerEmail || getBuyerEmail();
+
+    if (!email) {
+      setActionError("Please enter your email address to proceed with checkout.");
+      setShowEmailInput(true);
+      setIsLoading(false);
+      return;
+    }
+
+    const result = await startCheckoutAction(listing.id, quantity, `checkout_${listing.id}_${generateIdempotencyKey()}`, email);
     if (result.error) {
       setActionError(result.error);
       setIsLoading(false);
+      return;
+    }
+
+    if (result.authorizationUrl) {
+      // Redirect to Paystack authorization URL
+      window.location.href = result.authorizationUrl;
       return;
     }
 
@@ -38,6 +88,11 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
       router.push(`/listings/${listing.id}/checkout/success?orderId=${result.orderId}`);
     }
     setIsLoading(false);
+  };
+
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setBuyerEmailState(e.target.value);
+    setBuyerEmail(e.target.value);
   };
 
   return (
@@ -98,6 +153,25 @@ export function CheckoutForm({ listing }: { listing: ListingWithDetails }) {
               disabled={isLoading}
             />
           </div>
+          
+          {showEmailInput && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="buyerEmail" className="text-sm font-medium">
+                Your Email (for Paystack receipt)
+              </label>
+              <input
+                id="buyerEmail"
+                type="email"
+                value={buyerEmail}
+                onChange={handleEmailChange}
+                placeholder="you@example.com"
+                className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-black"
+                disabled={isLoading}
+                required
+              />
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={isLoading || total === 0}

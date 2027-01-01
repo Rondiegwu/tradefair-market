@@ -107,9 +107,17 @@ CREATE TABLE IF NOT EXISTS orders (
   total REAL NOT NULL,
   status TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'NGN',
+  idempotency_key TEXT,
+  paystack_reference TEXT,
+  authorization_url TEXT,
+  access_code TEXT,
   FOREIGN KEY (listing_id) REFERENCES listings(id),
   FOREIGN KEY (seller_id) REFERENCES sellers(id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_paystack_reference ON orders(paystack_reference) WHERE paystack_reference IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS payments (
   id TEXT PRIMARY KEY,
